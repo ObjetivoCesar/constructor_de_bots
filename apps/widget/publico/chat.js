@@ -34,7 +34,10 @@ function ampliar(img) {
   mostrar(img.cloneNode());
 }
 $("perfil").onclick = () => ampliar($("perfil").firstElementChild);
-$("volver").onclick = () => $("panel").close();
+$("volver").onclick = () => {
+  $("panel").classList.remove("pay-open");
+  $("panel").close();
+};
 const campo = $("texto");
 const chat = $("chat");
 const aviso = $("aviso");
@@ -238,9 +241,9 @@ async function abrirPagos() {
   const list = document.createElement("div");
   list.className = "pay-methods";
   const opciones = [
-    ["payphone", "PayPhone (tarjeta)", "USD 42.50"],
-    ["paypal", "PayPal", "USD 40.25"],
-    ["transfer", "Transferencia bancaria", "USD 40.25"],
+    ["payphone", "PayPhone (tarjeta)", "Ver total al elegir"],
+    ["paypal", "PayPal", "Ver total al elegir"],
+    ["transfer", "Transferencia bancaria", "Ver total al elegir"],
   ];
   const out = document.createElement("div");
   for (const [method, label, price] of opciones) {
@@ -271,17 +274,30 @@ async function iniciarPago(method, out) {
     if (!res.ok) {
       throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo generar el enlace de pago.");
     }
-    const box = document.createElement("div");
-    box.className = "pay-result";
-    box.textContent = data.message || ("Pedido: " + data.order_id + " · USD " + data.amount_usd);
-    const items = [box];
+    const items = [];
+    if (data.message || data.order_id) {
+      const box = document.createElement("div");
+      box.className = "pay-result";
+      box.textContent = data.message || ("Pedido: " + data.order_id + " · USD " + data.amount_usd);
+      items.push(box);
+    }
     if (data.payment_url && data.payment_url.startsWith("https://")) {
+      if (method === "payphone") {
+        $("panel").classList.add("pay-open");
+        const frame = document.createElement("iframe");
+        frame.className = "pay-frame";
+        frame.title = "Pago seguro con PayPhone";
+        frame.src = data.payment_url;
+        frame.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation");
+        items.push(frame);
+      }
       const a = document.createElement("a");
-      a.className = "pay-link";
+      a.className = method === "payphone" ? "pay-link-alt" : "pay-link";
       a.href = data.payment_url;
       a.target = "_blank";
       a.rel = "noopener noreferrer";
-      a.textContent = method === "transfer" ? "Ver datos y subir comprobante" : "Abrir enlace de pago";
+      a.textContent = method === "transfer" ? "Ver datos y subir comprobante" :
+        (method === "payphone" ? "Abrir PayPhone en otra pestaña" : "Abrir enlace de pago");
       items.push(a);
     }
     const checkBtn = document.createElement("button");

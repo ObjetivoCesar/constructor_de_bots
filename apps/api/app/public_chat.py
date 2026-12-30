@@ -187,18 +187,41 @@ def _payment_order_id(cid: UUID) -> str:
     return f"ALL-{str(cid).split('-')[0].upper()}"
 
 
+def _dossier_text(fields: dict, *keys: str) -> str:
+    for key in keys:
+        entry = fields.get(key)
+        if isinstance(entry, dict):
+            value = entry.get("field_value")
+        else:
+            value = entry
+        if value is not None:
+            text = str(value).strip()
+            if text:
+                return text
+    return ""
+
+
 def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None):
     fields = memory.dossier(db, contact, cid) or {}
-    name = (
-        fields.get("nombre_negocio")
-        or fields.get("nombre")
-        or fields.get("nombres")
-        or fallback_name
-        or "Cliente ActivaQR"
-    )
-    email = (fields.get("correo") or fields.get("email") or "").strip()
-    whatsapp = (fields.get("telefono") or fields.get("whatsapp") or "").strip()
-    return {"name": str(name).strip(), "email": email, "whatsapp": whatsapp}
+    name = _dossier_text(fields, "nombre_negocio")
+    if not name:
+        first = _dossier_text(fields, "nombres", "nombre")
+        last = _dossier_text(fields, "apellidos")
+        name = " ".join(part for part in (first, last) if part).strip()
+    if not name:
+        name = (fallback_name or "Cliente ActivaQR").strip()
+    email = _dossier_text(fields, "correo", "email")
+    whatsapp = _dossier_text(fields, "telefono", "whatsapp")
+    return {"name": name, "email": email, "whatsapp": whatsapp}
+
+
+def _normalize_payphone_url(url: str | None, base_url: str) -> str | None:
+    if not url or not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if cleaned.startswith("https://www.activaqr.com/pagar/payphone/"):
+        return cleaned.replace("https://www.activaqr.com/", f"{base_url.rstrip('/')}/", 1)
+    return cleaned if cleaned.startswith("https://") else None
 
 
 @router.post("/{cid}/pay")
@@ -245,11 +268,17 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
     if res.status_code >= 400 or not isinstance(data, dict) or not data.get("success"):
         msg = data.get("error") if isinstance(data, dict) else None
         raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.")
+    raw_url = data.get("payment_url")
+    payment_url = (
+        _normalize_payphone_url(raw_url, base_url)
+        if body.method == "payphone"
+        else raw_url
+    )
     return {
         "order_id": data.get("order_id", order_id),
         "method": data.get("method", body.method),
         "amount_usd": data.get("amount_usd"),
-        "payment_url": data.get("payment_url"),
+        "payment_url": payment_url,
         "message": data.get("message"),
         "bank_details": data.get("bank_details"),
     }
