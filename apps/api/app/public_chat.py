@@ -162,7 +162,7 @@ async def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = 
         safe_name, mime = normalize_audio_upload(file.filename, file.content_type)
     except ValueError:
         raise HTTPException(415, "Formato de audio no compatible.") from None
-    max_bytes = max(1, settings.stt_max_audio_mb) * 1024 * 1024
+    max_bytes = max(1, settings.max_audio_bytes)
     audio_bytes = await file.read(max_bytes + 1)
     if not audio_bytes:
         raise HTTPException(422, "El audio está vacío.")
