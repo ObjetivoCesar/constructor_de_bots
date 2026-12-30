@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Widget público</title>
+<link rel="icon" href="marca/logo.png">
+<link rel="stylesheet" href="chat.css?v=3">
+<script src="marca/identidad.js"></script>
+<script defer src="chat.js?v=3"></script>
+<body>
+<iframe title="Abriendo el chat" src="marca/loader.html" id="loader" sandbox="allow-scripts"></iframe>
+<main inert>
+  <header>
+    <button id="perfil" aria-label="Ver logo"><img src="marca/logo.png" alt=""></button>
+    <div><strong id="empresa"></strong><small id="producto"></small></div>
+    <button id="reiniciar" aria-label="Recargar conversación">↻</button>
+  </header>
+  <section id="chat" role="log" aria-label="Conversación">
+    <aside hidden></aside>
+    <div id="typing" role="status" hidden>Alejandra está escribiendo<span aria-hidden="true"><i></i><i></i><i></i></span></div>
+  </section>
+  <footer>
+    <div id="aviso" role="status"></div>
+    <div id="fotos"></div>
+    <button id="retomar" hidden>Reintentar</button>
+    <form>
+      <div class="campo">
+        <button type="button" id="adjuntar" hidden aria-label="Adjuntar imágenes">
+          <svg viewBox="0 0 24 24"><path d="M20 11 11 20A6 6 0 0 1 2.5 11.5L12 2a4 4 0 0 1 5.7 5.7l-9.5 9.5a2 2 0 0 1-2.8-2.8L14 6"/></svg>
+        </button>
+        <input id="archivos" type="file" hidden multiple accept="image/jpeg,image/png,image/webp">
+        <textarea id="texto" rows="1" disabled placeholder="Mensaje" aria-label="Mensaje" maxlength="20000" autocomplete="off"></textarea>
+        <button type="button" id="camara" hidden aria-label="Tomar foto">
+          <svg viewBox="0 0 24 24"><path d="M2 8Q2 6 4 6H7L9 3H15L17 6H20Q22 6 22 8V19Q22 21 20 21H4Q2 21 2 19Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <input id="captura" type="file" hidden accept="image/*" capture="environment">
+      </div>
+      <button id="enviar" aria-label="Enviar" disabled>
+        <svg id="micro" hidden viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10V11a7 7 0 0 0 14 0V10M12 18V22"/></svg>
+        <svg id="flecha" viewBox="0 0 24 24"><path d="M3 3 22 12 3 21 6 12ZM6 12H21"/></svg>
+      </button>
+    </form>
+  </footer>
+</main>
+<dialog id="panel">
+  <div id="contenido"></div>
+  <button id="volver">Volver al chat</button>
+</dialog>
+</body>
+</html>
+

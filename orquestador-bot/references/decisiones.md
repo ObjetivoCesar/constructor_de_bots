@@ -247,3 +247,18 @@ La referencia anterior a un QR se sustituye por **dos códigos listos para impri
 - Sesión 26 · César confirma rotación de claves y autoriza solo PayPhone de prueba en activaqr.com al pulsar él el botón. Excepción de sintaxis puntual ya agotada. Siguen bloqueados PayPal, emisión y envío de correo. Sin ADR ni cierre.
 
 - Sesión 26 · EVO-073 · Se conserva la autorización exclusiva de César para PayPhone de prueba por clic propio. Consultar la intención existente al retomar y acreditar solo por estado validado del servidor. Sin nuevas aprobaciones de ADR ni cierre de hitos.
+
+### Aclaración de alcance de ADR-010 · Sesión 31 · 2026-12-30
+César pide prever una presentación propia para cada empresa de la fábrica ALL, incluido el loader. Para ActivaQR se prioriza el loader-v01 aportado. La apariencia del chat tipo WhatsApp con efectos de imágenes y botones sigue en propuesta. Sin nuevo ADR ni cambio de canal.
+
+### Criterio de alta indicado por César · Sesión 32
+Cada empresa requiere un loader creado con su logo y un diseño de chatbot con su propia identidad. Presentar ambos al cliente para revisar y ajustar su marca. Separar el widget público del laboratorio de escritorio. Ver [lista de alta](../../docs/standards/ALTA-EMPRESA-WIDGET.md). Sin aprobación de un nuevo ADR.
+
+### Instrucción operativa de César · Sesión 34
+El widget público es la entrada principal. Conservar un solo recorrido conversacional integrado sin modificar las respuestas de Alejandra. César ejecutará todas las pruebas en local antes de publicar. El despliegue al VPS queda pendiente de su validación. Sin nuevo ADR.
+
+### Aclaración comercial de César · Sesión 38 · 2026-12-30
+ActivaQR — Contacto Digital es un único producto para múltiples sectores. Incluye supermercados, spas, barberías y lubricadoras, entre otros. Salud fue el piloto. La estructura futura de la biblioteca queda por definir. Sin nuevo ADR.
+
+### Instrucción comercial de César · Sesión 40 · 2026-12-30
+César pide actualizar `prompts-por-nicho.md` para salir a trabajar los nichos con mayor probabilidad comercial de ActivaQR — Contacto Digital, priorizando la captación de asociados que ganan cashback. Se toma como base la síntesis de Astra Comercial del 22–23 de diciembre de 2026 y el piloto de Loja. No se aprueban condiciones comerciales nuevas (porcentajes de asociado, reparto o retiro del cashback, descuentos de distribuidor ni promociones) ni se modifica el bot, otros productos o canales. `preguntas-publicas.md` sigue siendo la única autoridad del producto. Sin nuevo ADR.

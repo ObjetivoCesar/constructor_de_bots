@@ -248,7 +248,7 @@ def redeem_handoff(token: str) -> RedirectResponse:
     _, signing_secret = _require_handoff_secrets(settings)
 
     def expired_redirect() -> RedirectResponse:
-        resp = RedirectResponse(url="/widget/?handoff=expired", status_code=status.HTTP_303_SEE_OTHER)
+        resp = RedirectResponse(url="/chat/?handoff=expired", status_code=status.HTTP_303_SEE_OTHER)
         resp.headers["Referrer-Policy"] = "no-referrer"
         resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -345,7 +345,7 @@ def redeem_handoff(token: str) -> RedirectResponse:
     cookie_value = _sign_session(signing_secret, session_payload)
     is_https = settings.handoff_public_base_url.startswith("https://")
 
-    resp = RedirectResponse(url="/widget/?handoff=ok", status_code=status.HTTP_303_SEE_OTHER)
+    resp = RedirectResponse(url="/chat/?handoff=ok", status_code=status.HTTP_303_SEE_OTHER)
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=cookie_value,

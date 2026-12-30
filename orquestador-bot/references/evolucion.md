@@ -567,3 +567,32 @@ César replantea las diez rutas tentativas para separar el trabajo de cada área
 
 - EVO-076 · Sesión 28. César interrumpe el plan de recordatorios y comunica una decisión con Abel: el proceso inicia en WhatsApp y, tras el QR/vCard/video, un botón CTA lleva al widget web. Hallazgo: en WhatsApp Cloud API un botón interactivo cta_url admite máximo 20 caracteres; el texto largo va en el cuerpo. El bloqueo no es el botón sino publicar el widget en HTTPS accesible desde el teléfono, aislar datos y no incluir PII en la URL. Sin implementación ni ADR.
 - EVO-077 · Sesión 28. El puente WhatsApp → widget evoluciona de medición por UTM a atribución económica verificable: código de consultorio + teléfono de quien escribió. El dato viaja de CRM V2 al backend de ALL; el navegador solo recibe un token opaco de un solo uso. El iframe se recomienda en un subdominio del mismo sitio. Cashback y comisión quedan separados y CRM V2 conserva su cálculo; un clic no genera conversión.
+
+- EVO-078 · Sesión 29. Deploy aislado en VPS (`constructor-bots`, red y volumen propios, PG18 sin puerto público, API en `127.0.0.1:8015`, Caddy HTTPS `activaqr-chat.178.238.238.158.sslip.io`) y Deploy Key SSH única (`github-constructor-bots`). Aprendizajes operativos: blindar `.gitignore` contra `vps-entrada*/`/`*.zip` antes de `git init`; sanear `.env.example` (GitHub Push Protection bloqueó claves reales); usar `-T` y `</dev/null` en `docker compose run` dentro de scripts SSH; guardar `.env.vps` sin BOM UTF-8 en PowerShell 5.1; y verificar rutas reales dentro de la imagen (`/app/knowledge`, no `/knowledge`).
+- EVO-079 · Sesión 29. Atribución exacta «solo al tocar el botón» (analogía de carrito): al escanear `Contacto:<slug>`, CRM V2 crea únicamente un boleto `handoff` (todavía sin lead ni atribución); solo `GET /h/{token}` crea `contact` + `attribution` de forma atómica y de un solo uso. Factor pepa: `display_name` de WhatsApp viaja en el JSON (nunca en la URL) y se clasifica como `usable` o `no_usable` (descarta emojis/apodos/fallbacks). Google Contacts (`createContact`) queda asíncrono y no bloquea el botón. Verificado en vivo vía HTTPS (`e24dd02`) y conectado en CRM V2 producción (`fcb4bfa` en Vercel); pendiente prueba real con QR impreso y limpieza de vista pública del widget.
+
+- Sesión 31 · Propuesta visual. Reservar el desenfoque para abrir una acción y el visto verde para el resultado confirmado. Mantener el chat legible y estable durante envío y carga de fotos.
+
+- Sesión 31 · Se conserva la apertura de marca. El chat oscuro inicial da paso a una propuesta familiar tipo WhatsApp, con gestos comunes y apariencia por empresa.
+
+- Sesión 32 · La personalización se incorpora al alta de empresa. Se separa la experiencia de visitantes del escritorio de inspección. Se corrigió la hora fuera de burbujas largas en pantalla móvil.
+
+- Sesión 33 · La sesión de entrada y la identidad local son distintas. Reutilizar el arranque local sin adaptación podría duplicar el contacto. Mantener un motor compartido y separar la vista del cliente del Inspector.
+
+- Sesión 34 · Retirado el recorrido corto. Se comparte el avance del turno y su relectura con el laboratorio. El contacto del canje se reutiliza y el visitante directo obtiene sesión propia. El Inspector local puede observar el chat en modo de lectura.
+
+- Sesión 35 · La actualización parcial de la API dejó Settings desactualizado. Mantener juntos el adaptador y su configuración de código al renovar el contenedor.
+
+- Sesión 36 · La respuesta guardada conservaba tres párrafos. El widget los mostraba juntos. El redactor agregó un importe ausente en las fuentes, aun con la FAQ correcta disponible en el índice.
+
+- Sesión 37 · Compartir el motor integrado no garantiza que se haya elegido la misma biblioteca. El adaptador público crea conversaciones sin versión. Las instrucciones del redactor coinciden.
+
+- Sesión 38 · Salud y consultorios fue un escenario de prueba. Las dos fichas sectoriales existentes no abarcan el público de Contacto Digital. Se propone una base común y ejemplos por actividad para revisar en la próxima sesión.
+
+- Sesión 39 · Ampliar sectores.json por sí solo no cambia el material recibido. El selector fija S1 y filtra cuatro temas. La selección de FAQ requiere revisión independiente.
+
+- Sesión 39 · El alcance original incluía múltiples nichos. El piloto de salud quedó predeterminado en la investigación. Se propone comparar por necesidad y modalidad con referencias comunes a las FAQ.
+
+- Sesión 39 · Una oportunidad por nicho y criterios de decisión breves. Separar interés de compra de exploración. Diferenciar entrega repetida del mismo contacto, conversación legítima y coste acumulado de mensajes e IA.
+
+- EVO-080 · Sesión 40. La prioridad de nichos para captar asociados sale de las afinidades hipotéticas de Astra Comercial (22–23 dic) y del piloto de Loja, no de conversión medida. Cada bloque separa el hábito de quien guarda el contacto de la oportunidad de asociado y admite que un mismo local sea cliente y asociado. El cashback se mantiene como concepto nuevo: solo se citan las FAQ 070–075, 079–080 y 084; comisiones de vendedor (086–096) y compra anticipada (101–105) no se fusionan con él. Las condiciones nuevas de Astra quedan como dudas para César y el reparto de Loja sigue pendiente de campo.

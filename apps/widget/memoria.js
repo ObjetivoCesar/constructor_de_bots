@@ -1,5 +1,6 @@
 "use strict";
 const $ = q => document.querySelector(q);
+const publicView = new URLSearchParams(location.search).get("publico")==="1";
 const base = "/api/local/memory";
 const names = {biblioteca:"Biblioteca",registro:"Registro del original",memoria:"Recuperación de memoria",jev:"Jev · seis preguntas",
   razonador:"Razonador",derivacion:"Otros destinos",comercial:"Comercial",fuentes:"Fuentes autorizadas",
@@ -35,7 +36,9 @@ function box(parent,title,obj,open=false) {
   }
 }
 async function api(path,body) {
-  const r=await fetch(base+path,{cache:"no-store",...(body===undefined?{}:{method:"POST",
+  if(publicView && body!==undefined)throw Error("El Inspector solo permite observar.");
+  const url=publicView && path.startsWith("/actual?") ? "/api/chat/inspector"+path.slice(7) : base+path;
+  const r=await fetch(url,{cache:"no-store",...(body===undefined?{}:{method:"POST",
     headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})});
   const result=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(typeof result.detail==="string"?result.detail:"No se pudo verificar el registro. Revisa el último paso.");
@@ -43,6 +46,13 @@ async function api(path,body) {
 }
 function notice(text,err=false){$("#notice").textContent=text;$("#notice").className=err?"error":"";}
 function controls(){
+  if(publicView){
+    for(const q of ["#payments","#order-review","#resume","#fresh","#conversations","#libraries","form"]){
+      $(q).style.display="none";
+    }
+    $("#send").disabled=true;
+    return;
+  }
   const unfinished=data?.turns.at(-1)?.state!=="closed" && data?.turns.length;
   $("#payments").disabled=busy||!data;
   $("#order-review").hidden=!!(busy||unfinished||pending||!data?.fields?.correo||!data?.fields?.telefono);
@@ -178,7 +188,7 @@ function inspect(turn,events){
   }else if(view==="tables"){
     el(panel,"h3","DBeaver · all_local → public");
     el(panel,"p","Actualiza Tablas con F5 y abre Datos. Usa estos identificadores para ubicar las filas.");
-    box(panel,"Identificadores",{contact_id:data.contact,conversation_id:cid,turn_id:turn?.id,trace_id:turn?.trace_id,
+    box(panel,"Identificadores",{contact_id:data.contact,conversation_id:data.conversation||cid,turn_id:turn?.id,trace_id:turn?.trace_id,
       mensajes:data.messages.filter(m=>m.turn_id===selected).map(m=>[m.role,m.id])},true);
     for(const [k,v] of Object.entries(tables)){el(panel,"strong",k);el(panel,"p",v);}
   }else if(view==="tags"){
@@ -264,6 +274,7 @@ function render(){
   document.querySelectorAll("[data-lib]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lib===version)));
   $("#fresh").textContent=version?"+ Nuevo chat "+version:"＋ Nueva conversación";
   const last=data.turns.at(-1);
+  if(publicView && follow)selected=last?.id;
   selected??=last?.id;
   const turn=data.turns.find(t=>t.id===selected);
   const turns=$("#turns");turns.replaceChildren();
@@ -320,6 +331,10 @@ async function readSnapshot(){
   const target=cid,version=++seq,after=cursor;
   const snap=await api("/"+target+"?after="+after);
   if(target!==cid||version!==seq)return;
+  if(publicView && data && snap.conversation!==data.conversation){
+    location.reload();
+    return;
+  }
   snap.events=[...(data?.events||[]),...snap.events];
   cursor=snap.events.at(-1)?.seq||0;data=snap;
   render();
@@ -334,6 +349,12 @@ async function openConversation(id){
   else notice("Memoria local · PostgreSQL · "+id.slice(0,8));
 }
 async function init(fresh=false,version=null){
+  if(publicView){
+    cid="actual";
+    await refresh();
+    notice("Widget público · "+data.conversation.slice(0,8)+" · Solo lectura");
+    return;
+  }
   let list=await api("/list");
   let target=version&&list.find(c=>c.library_version===version);
   if(fresh||!list.length||(version&&!target)){

@@ -208,3 +208,46 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
 - [ ] Sesión 28 · Puente WhatsApp ActivaQR → widget web ALL. César y Abel deciden iniciar el proceso en WhatsApp y añadir un mensaje con botón CTA hacia el widget web. Confirmar con Abel proveedor (Cloud API/BSP/Evolution) y soporte de `cta_url`; definir dominio/subdominio HTTPS público aislado; crear vista pública limpia, redirección de atribución sin PII y aviso de consentimiento; aprobar excepción/ADR para piloto con números de prueba. Plan en tmp/PLAN-CTA-WHATSAPP-A-WIDGET.md. Sin implementación.
 - [ ] Sesión 28 · Plan de recordatorios y reuniones en pausa. tmp/PLAN-RECORDATORIOS-REUNIONES-v1.md recibió arbitraje VETADO en ronda 1 con 5 bloqueantes; no implementar hasta corregir y obtener aprobación.
 - [ ] Sesión 28 · Atribución cashback/comisiones en el puente WhatsApp → widget. Confirmar con Abel/César: destinatario del CTA, beneficiarios, contrato real de CRM V2 (endpoint, auth, event_id y pago verificado), dominio/TLS, ventana de atribución/deduplicación y aviso de privacidad. Diseño propuesto en tmp/PLAN-ATRIBUCION-CASHBACK-WHATSAPP-WIDGET.md: backend a backend y token de un solo uso; nunca PII en URL. Sin implementación.
+
+- [ ] Sesión 29 · Validar con QR impreso real (`Contacto:<slug>`) el flujo completo desplegado (`constructor_de_bots` `e24dd02` + CRM V2 `fcb4bfa` en Vercel): comprobar que llega el botón «Para mi empresa», que antes del clic solo existe `handoff`, y que al tocar el botón se crea `attribution` con `client_code` y `display_name_tentative` (sin teléfono en URL).
+- [ ] Sesión 29 · Limpiar las 2 filas sintéticas `test_smoke_a`/`test_smoke_b` de `constructor_bots_db` en el VPS.
+- [ ] Sesión 29 · Seguridad post-deploy: rotar claves que estuvieron en `.env.example` (Groq, Gemini, DeepSeek) y cambiar las 3 contraseñas de PostgreSQL en `.env.vps` para no compartirlas con local.
+- [ ] Sesión 29 · Conectar `/api/v1/handoffs/session` en la UI del widget público (saludo contextual usando `display_name_tentative` solo si es usable, vínculo de conversación a `contact_id` y `attribution_id`, y vista pública limpia sin Inspector/Jev).
+- [ ] Sesión 29 · Confirmar si `/root/crm-reyes` en VPS recibe webhooks reales de Meta (de ser así, replicar las 3 variables `CONSTRUCTOR_BOTS_HANDOFF_*` en su `.env`).
+- [ ] Sesión 29 · Actualizar aviso de privacidad para cubrir Google Contacts y el traspaso teléfono/nombre a `constructor_de_bots`.
+- [ ] Sesión 30 · Próxima sesión (prioridad indicada por César): construir/conectar la vista pública del **widget** (`GET /api/v1/handoffs/session`, saludo contextual sin PII). César reporta al cierre que el flujo quedó funcionando excelente. Opcional: aplicar en `Vista-WhatsApp.html` los 4 textos cortos y botones distintos propuestos en `SESION-2026-12-29-30.md`.
+
+- [ ] Sesión 31 · Revisar con César chat-v01 y pago-v01. Primer paso propuesto tras su aprobación, apertura del widget público desde el loader. Cobro pausado.
+
+- [ ] Sesión 31 · Actualización que prevalece sobre la anterior. Primero loader-v01 original de ActivaQR. Después revisar chat-v02.png, efectos de miniaturas y botones. Prever identidad configurable para cada empresa.
+
+- [ ] Sesión 32 · Validar con César apertura y cabecera del widget público. Comparar con futura captura. Antes de publicar, sustituir demostración por canal público aislado, revisar acceso al laboratorio y API interna, integrar sesión de entrada y redirecciones. VPS y cobros sin cambios.
+
+- [ ] Sesión 33 · Prioridad propuesta tras aceptación visual. Validar primero el vínculo de sesión con /chat/ sin duplicar contacto ni atribución, después dos turnos con memoria y seguimiento. Ver SESION-2026-12-30-33.md. Sin cambio de entrada pública todavía.
+
+- [ ] Sesión 34 · César prueba chat e Inspector en el mismo navegador. Revisar dos turnos, historial tras recarga, guardado, relectura y atribución. Antes de publicar revisar configuración de acceso y límites, y reconstruir la imagen con /deploy-vps solo tras validación. Audio, imágenes, pedidos y pagos aplazados.
+
+- [ ] Sesión 35 · César reintenta abrir el chat tras sincronizar config.py. Despliegue con /deploy-vps si se prolonga el trabajo local.
+
+- [ ] Sesión 36 · Antes de publicar resolver cotización sin fuente. Propuesta de validar importes contra la FAQ autorizada antes de emitir. César revisa escritura y párrafos en local.
+
+- [ ] Sesión 37 · Resolver selección de V1/V2 en el widget de prueba conservando sesiones. No asumir que la biblioteca de salud sirve para todos los sectores ni que evita precios sin respaldo.
+
+- [ ] Próxima sesión tras cierre 38 · Revisar biblioteca universal de Contacto Digital y ejemplos sectoriales (supermercados, spas, barberías, lubricadoras y salud). V1 conectada solo en local, pendiente validación de César. V2 e historiales conservados. Resolver importes sin respaldo antes de publicar. Ver SESION-2026-12-30-38.md.
+
+- [ ] Sesión 39 · Revisar con César qué usar cuando se desconoce la actividad y cómo elegir ejemplos al conocerla. Conservar pruebas V1/V2. Sigue pendiente impedir importes sin fuente.
+
+- [ ] Sesión 39 · Revisar la propuesta de investigación multisectorial y validar cualquier resultado antes de incorporarlo.
+
+### Siguiente tarea solicitada por César · sesión 39 · Protección contra abuso y gasto
+- [ ] Antes de publicar, trazar por separado QR de descarga directa, QR con mensaje de WhatsApp y chat web. Identificar quién paga cada entrega, plantilla, proveedor, IA y reintento. Verificar tarifas y contrato real. Revisar los límites web iniciales de seis avances simultáneos y 240 solicitudes/minuto por proceso fuera de local. No equivalen a cuotas por persona ni presupuesto global.
+- [ ] Evaluar la idea de un mensaje diario por número frente a deduplicar eventos por identificador y enfriar solo entregas repetidas del mismo contacto al mismo destinatario, dentro del ámbito de empresa y producto. Preservar otros contactos, reintentos por fallo, correcciones y compra. Entrega simple sin IA cuando proceda. Limitar ráfagas por remitente y destino, reservar presupuesto antes de consumir servicios, alertar y pausar gasto extraordinario sin bloquear toda la atención. Simular localmente duplicados, varios números, QR popular, fallo de entrega y comprador legítimo. Medir coste máximo y bloqueos indebidos. Propuesta pendiente de César, sin integración real.
+- [ ] Mantener abiertos validación de biblioteca, precio sin respaldo y revisión de resultados por nicho antes de incorporarlos.
+
+- [ ] Sesión 40 · César revisa la versión reorientada de `prompts-por-nicho.md` (22 bloques) con la prioridad de Astra Comercial y el piloto de Loja. Validar los bloques nuevos (taxis, gimnasios, papelerías/copiadoras/imprentas y veterinarias) y la doble dimensión cliente/asociado antes de usarla en campo o incorporar resultados a ALL.
+
+- [ ] Sesión 40 · Condiciones comerciales por definir con César antes de ofrecerlas: reglas del cashback para asociados (porcentaje, acumulación, retiro, plazos, reserva), relación con la comisión de vendedor (15 % según FAQ 090) y con la compra anticipada de distribuidor; no presentar las propuestas de Astra como hechos.
+- [ ] Sesión 41 · Auditoría de conexión `/chat/` (sin mensajes):
+  - Si se quiere probar el canje WhatsApp `/h/{token}` en local, aplicar migración `20261229000007_handoff_attribution.sql` en `all_local` y definir variables `HANDOFF_*` en `compose.yaml`/`.env` local (hoy devuelve `503`).
+  - Reconstruir la imagen local (`docker compose build api`) antes de recrear el contenedor para no perder los `.py` copiados con `docker cp` ni depender de `/app/widget` y `/app/knowledge` antiguos.
+  - Revisar en `main.py` si `GET /widget/` en local debe redirigir a `/chat/` o seguir abriendo el laboratorio (`index.html` → `memoria.html`).

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Message = "",
     [switch]$SkipGitPush,
     [switch]$SkipEnvUpload
@@ -173,10 +173,23 @@ done
 
 echo "--- Smoke Tests ---"
 curl -fsS "http://127.0.0.1:${API_PORT}/health" | head -c 300; echo ""
-HTTP_WIDGET="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/widget/")"
+HTTP_WIDGET="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/chat/")"
 echo "WIDGET_HTTP=$HTTP_WIDGET"
 test "$HTTP_WIDGET" -eq 200
+HTTP_ROOT="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/")"
+echo "ROOT_HTTP=$HTTP_ROOT"
+test "$HTTP_ROOT" -eq 307
+HTTP_LEGACY="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/widget/")"
+echo "LEGACY_WIDGET_HTTP=$HTTP_LEGACY"
+test "$HTTP_LEGACY" -eq 307
+HTTP_HANDOFF="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/h/smoke-invalid-token")"
+echo "HANDOFF_INVALID_HTTP=$HTTP_HANDOFF"
+test "$HTTP_HANDOFF" -eq 303
+echo "--- Knowledge & bibliotecas ---"
 docker exec constructor_bots_api ls -1 /app/knowledge </dev/null | head -n 10
+docker exec constructor_bots_api ls -1 /app/knowledge/biblioteca-v1 </dev/null
+docker exec constructor_bots_api ls -1 /app/knowledge/biblioteca-v2 </dev/null
+docker exec constructor_bots_api python -c "from app import public_chat; print('CHAT_LIBRARY_VERSION=', public_chat.LIBRARY)" </dev/null
 echo "--- Puertos del stack (solo 127.0.0.1:${API_PORT}, sin 5432 ni Adminer) ---"
 docker compose -f "__COMPOSE_FILE__" --env-file .env.vps ps </dev/null
 echo "--- Prueba RLS (0 filas sin app.company_id) ---"
@@ -189,4 +202,4 @@ if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue o smoke test en el VPS." 
 Write-Host "`n✅ Despliegue completado (SHA $LocalSha)." -ForegroundColor Green
 Write-Host "Acceso seguro local vía túnel SSH:" -ForegroundColor Cyan
 Write-Host "  ssh -L 8015:127.0.0.1:8015 $VpsHost" -ForegroundColor Gray
-Write-Host "  Luego abre: http://127.0.0.1:8015/widget/" -ForegroundColor Gray
+Write-Host "  Luego abre: http://127.0.0.1:8015/chat/" -ForegroundColor Gray

@@ -185,3 +185,34 @@ Formato: fecha | producto/hito/módulo | tipo | hecho o solicitud | decisión/re
 
 - 2026-12-29 | Hito 6 · Contacto Digital | Puente WhatsApp → widget | César interrumpe el plan de recordatorios y comunica decisión con Abel: el proceso inicia en WhatsApp; tras el QR, vCard y video se añadirá un mensaje con botón CTA hacia el widget web para atender fuera de WhatsApp. | Propuesta en tmp/PLAN-CTA-WHATSAPP-A-WIDGET.md: botón interactivo cta_url (máx. 20 caracteres; sugerido «Para mi empresa»), URL HTTPS pública aún inexistente, atribución sin PII y piloto con números de prueba. Sin código ni ADR. | SESION-2026-12-29-28.md, PLAN-CTA-WHATSAPP-A-WIDGET.md | Propuesta.
 - 2026-12-29 | Hito 6 · Contacto Digital | Puente WhatsApp → widget · atribución económica | César precisa que el CTA debe llevar el código del consultorio y el teléfono de quien escribió para atribuir cashback/comisiones; CRM V2 recibe esos datos y puede reenviarlos. | Propuesta v2 en tmp/PLAN-ATRIBUCION-CASHBACK-WHATSAPP-WIDGET.md: handoff HTTPS servidor a servidor, token opaco de un solo uso para el navegador, iframe en subdominio del mismo sitio y conversión verificada por CRM V2. Prohibido poner PII en URL. Sin código ni ADR. | SESION-2026-12-29-28.md | Propuesta.
+
+- 2026-12-29 | Infraestructura / VPS y GitHub | Sesión 29 | Limpieza segura de disco del VPS (`98%` → `29%`, `103G` libres), Deploy Key SSH única (`github-constructor-bots`), blindaje `.gitignore`/`.dockerignore`, saneo de `.env.example` tras aviso de GitHub Push Protection, script `scripts/deploy.ps1`, workflow `.agents/workflows/deploy-vps.md`, stack Docker aislado `compose.vps.yaml` (`127.0.0.1:8015:8000`, PG18 sin puerto público), registro inicial `activaqr`/`contacto-digital` y dominio HTTPS Caddy `activaqr-chat.178.238.238.158.sslip.io`. | `SHA e24dd02` desplegado y `healthy`. | `SESION-2026-12-29-29.md`, commits `160dd3b`..`e24dd02`. | Implementado y verificado técnicamente.
+- 2026-12-29 | Hito 6 · Contacto Digital | Handoff WhatsApp QR → Widget | Implementadas migración `20261229000007_handoff_attribution.sql` (`handoff` + `attribution` con RLS), `apps/api/app/handoffs.py` (`POST /api/v1/handoffs`, `GET /h/{token}` atómico de un solo uso, `GET /api/v1/handoffs/session` y factor pepa `classify_display_name`). Coordinado cambio quirúrgico en CRM V2 (`fcb4bfa` en Vercel `crm-z2kv.vercel.app`) para enviar botón `cta_url` «Para mi empresa» tras vCard+video en `Contacto:<slug>`. | Smoke test HTTPS en vivo: `handoff=2, attribution=0` antes del clic; `attribution=1` tras 1.er clic; 2.º clic `expired` sin duplicar; sesión sin teléfono; factor pepa OK. Pendiente prueba real con QR impreso de César. | `SESION-2026-12-29-29.md`, `e24dd02`, CRM V2 `fcb4bfa`. | Implementado y verificado técnicamente (pendiente validación funcional real).
+- 2026-12-29 | Contacto Digital · Copy WhatsApp | Sesión 30 | Análisis de `Vista-WhatsApp.html` (carrusel de 4 imágenes, 2 min tras escaneo QR) y propuesta de textos cortos (29–31 caracteres, igualando el peso visual de las fotos) con botones distintos: editable online, todo en 1 escaneo, cashback 5% por compra y cierre `$35 + IVA/año` con puerta a vendedores. Sin edición de archivos HTML. Al cerrar, César reporta que el flujo quedó funcionando de forma excelente y prioriza hacer el widget mañana. | `SESION-2026-12-29-30.md`. | Propuesta entregada; validación funcional del flujo reportada por César.
+
+- 2026-12-30 | Sesión 31 | Contacto Digital · Dos bosquejos del widget público en assets/companies/activaqr/bosquejos. Propuesta pendiente de César. Sin implementación.
+
+- 2026-12-30 | Sesión 31 · Aclaración de César sobre marca por empresa y loader primero. Chat v02 tipo WhatsApp en revisión.
+
+- 2026-12-30 | Sesión 32 · Widget público. Primera vista local en /chat/ con loader original y marca configurable. Laboratorio conservado. Prueba visual en Chromium pendiente de validación de César.
+
+- 2026-12-30 | Sesión 33 · César confirma dirección visual. Evaluación de conexión del widget público al recorrido integrado. Pendiente validar identidad y dos turnos de texto.
+
+- 2026-12-30 | Sesión 34 · Implementación de chat de texto sobre motor integrado. API local actualizada por copia y reinicio. Pruebas exclusivas de César pendientes. Sin despliegue.
+
+- 2026-12-30 | Sesión 35 · Corregida diferencia de config.py en all_local_api tras HTTP 500 al abrir. Pendiente reintento de César.
+
+- 2026-12-30 | Sesión 36 · Precio sin respaldo originado en redactor. Recuperados indicador, burbujas y escritura multilínea en chat público. Validación pendiente.
+
+- 2026-12-30 | Sesión 37 · Comparación de evidencias de df2f43ff y b8d1d1bd. Biblioteca V1 omitida en el widget. Ambos historiales presentes.
+
+- 2026-12-30 | Sesión 38 · Cierre. V1 conectada al widget local en conversación separada, sin prueba funcional. César aclara alcance multisectorial y deja la revisión de bibliotecas para el siguiente chat.
+
+- 2026-12-30 | Sesión 39 · Revisión documental y de código. V1 contiene cinco sectores pero el chat local usa solo S1 con cuatro temas. Sin prueba funcional.
+
+- Sesión 39 · Revisión del chat compartido y propuesta de prompt-investigar-multisector.md para uso externo por César.
+
+- Sesión 39 · Preparados 18 prompts independientes con aprendizajes de V1, V2 y pruebas comerciales. Encargo siguiente de César sobre abuso y gasto registrado.
+
+- 2026-12-30 | Sesión 40 · Prompts por nicho reorientados a captar asociados con la prioridad comercial de Astra (22–23 dic) y el piloto de Loja. 22 bloques independientes con doble dimensión cliente/asociado y cashback como concepto nuevo. Sin cambios en el bot ni en otros productos.
+- 2026-12-30 | Sesión 41 · Auditoría técnica (sin mensajes) de la conexión frontend `/chat/` ↔ backend en local. Verificados rutas, sintaxis, hashes del contenedor, seguridad `same-origin`, contrato `CHANNEL_ADAPTER`, `knowledge v5` y `V1`. Hallazgos: `/h/{token}` devuelve `503` en local (faltan migración `000007` y `HANDOFF_*` en `compose.yaml`); `GET /widget/` en local sirve `index.html` (`200`) antes del redirect a `/chat/`; imagen local desactualizada (depende de bind mounts y `docker cp`). Sin cambios de código ni mensajes. | `SESION-2026-12-30-41.md`. | Verificado técnicamente (pruebas con mensajes pendientes de César).

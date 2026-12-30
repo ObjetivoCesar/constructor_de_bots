@@ -1,4 +1,5 @@
 """Bibliotecario del widget local. Cada lectura abre una transacción con alcance propio."""
+import os
 import hashlib
 import json
 from datetime import datetime, timezone
@@ -31,7 +32,7 @@ def require(condition, reason):
 def validate(scope, t, intent, payload, witness=None):
     data = dict(contract_version="0.1.0", request_id=uuid4(), request_hash="0"*64,
                 trusted_scope=dict(company_id=scope.company_id, product_id=scope.product_id,
-                    actor_role="BOT_PUBLICO", channel_type="WIDGET_LOCAL",
+                    actor_role="BOT_PUBLICO", channel_type="WIDGET_LOCAL" if os.getenv("APP_ENV") == "local" else "CHANNEL_ADAPTER",
                     input_connection_id=scope.input_connection_id),
                 trace_meta=dict(trace_id=t["trace_id"], parent_span_id=None,
                     conversation_id=t["conversation_id"], message_id=t.get("message_id"),
@@ -57,7 +58,7 @@ def owner(db, token, cid=None):
     return contact
 
 
-def start(db, scope, token, fresh, library=None):
+def start(db, scope, token, fresh, library=None, *, conversation_id=None):
     if fresh:
         contact = uuid4()
         db.execute("INSERT INTO contact(company_id,id) VALUES (%s,%s)", (scope.company_id, contact))
@@ -65,7 +66,10 @@ def start(db, scope, token, fresh, library=None):
                    (scope.company_id,contact,hashlib.sha256(token.encode()).hexdigest()))
     else:
         contact = owner(db, token)
-    cid = uuid4()
+    return create_conversation(db, scope, contact, conversation_id or uuid4(), library)
+
+
+def create_conversation(db, scope, contact, cid, library=None):
     validate(scope, dict(trace_id=uuid4(),conversation_id=cid), "create_conversation", dict(contact_id=contact))
     db.execute("""INSERT INTO conversation(company_id,product_id,id,contact_id,library_version)
                   VALUES (%s,%s,%s,%s,%s)""", (*bind(scope),cid,contact,library))
@@ -80,7 +84,7 @@ def message(db, scope, t, role, raw, mid):
                VALUES (%s,%s,%s,%s,%s,%s)""", (*bind(scope),t["id"],mid,role,raw))
 
 
-def register(db, scope, cid, item):
+def register(db, scope, cid, item, *, attribution_id=None):
     from app.main import _insert_input_event
     db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",("register:"+str(cid),))
     existing = db.execute("""SELECT t.id,m.raw_text FROM conversation_turn t JOIN conversation_message m
@@ -96,7 +100,7 @@ def register(db, scope, cid, item):
         raise HTTPException(409,"Hay un turno pendiente. Retómalo antes de continuar.")
     tid,mid,trace,event = uuid4(),uuid4(),uuid4(),uuid4()
     _insert_input_event(db,scope,input_event_id=event,conversation_id=cid,message_id=mid,trace_id=trace,
-                        received_at=now(),client_timezone="America/Bogota",locale="es",input_kind="integrated_text")
+                        received_at=now(),client_timezone="America/Bogota",locale="es",input_kind="integrated_text", attribution_id=attribution_id)
     db.execute("""INSERT INTO conversation_turn(company_id,product_id,id,conversation_id,request_id,
         trace_id,input_event_id,ordinal,previous_id,state) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'processing')""",
         (*bind(scope),tid,cid,item.request_id,trace,event,prior["ordinal"]+1 if prior else 1,prior["id"] if prior else None))

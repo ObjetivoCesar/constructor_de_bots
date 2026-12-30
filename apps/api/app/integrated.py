@@ -1,4 +1,4 @@
-"""Recorrido de texto sintético local. El cliente nunca aporta el historial."""
+"""Motor integrado y adaptador de laboratorio. El cliente nunca aporta el historial."""
 import json
 import re
 import secrets
@@ -166,14 +166,18 @@ def transfer_preview(cid: UUID, request: Request):
 def inspect(cid: UUID, request: Request, after: int=0):
     with jev.tx() as (db,_):
         contact = m.owner(db,request.cookies.get(COOKIE),cid)
-        turns = db.execute("""SELECT id,ordinal,state,trace_id,input_event_id,request_id,previous_id,created_at
-            FROM conversation_turn WHERE conversation_id=%s ORDER BY ordinal""",(cid,)).fetchall()
-        events = db.execute("""SELECT e.*,x.duration_ms FROM turn_evidence e
-            JOIN conversation_turn t ON t.id=e.turn_id JOIN execution_trace x ON x.event_id=e.event_id
-            WHERE t.conversation_id=%s AND e.seq>%s ORDER BY e.seq""",(cid,after)).fetchall()
-        version=db.execute("SELECT library_version FROM conversation WHERE id=%s",(cid,)).fetchone()["library_version"]
-        return dict(contact=contact,turns=turns,events=events,messages=m.transcript(db,cid),
-                    library_version=version,tags=m.tags(db,cid),fields=m.dossier(db,contact,cid))
+        return inspect_owned(db, contact, cid, after)
+
+
+def inspect_owned(db, contact, cid, after):
+    turns = db.execute("""SELECT id,ordinal,state,trace_id,input_event_id,request_id,previous_id,created_at
+        FROM conversation_turn WHERE conversation_id=%s ORDER BY ordinal""",(cid,)).fetchall()
+    events = db.execute("""SELECT e.*,x.duration_ms FROM turn_evidence e
+        JOIN conversation_turn t ON t.id=e.turn_id JOIN execution_trace x ON x.event_id=e.event_id
+        WHERE t.conversation_id=%s AND e.seq>%s ORDER BY e.seq""",(cid,after)).fetchall()
+    version=db.execute("SELECT library_version FROM conversation WHERE id=%s",(cid,)).fetchone()["library_version"]
+    return dict(contact=contact,turns=turns,events=events,messages=m.transcript(db,cid),
+                library_version=version,tags=m.tags(db,cid),fields=m.dossier(db,contact,cid))
 
 
 @router.post("/{cid}/send")
@@ -430,27 +434,32 @@ class Pipeline:
 def run(cid: UUID,tid: UUID,request: Request,item: Display | None=None):
     with jev.tx() as (lock,_):
         m.owner(lock,request.cookies.get(COOKIE),cid)
-        if not lock.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s)) AS ok",(str(cid),)).fetchone()["ok"]:
-            raise HTTPException(409,"Turno en curso en otra solicitud.")
-        t = m.get_turn(lock,cid,tid)
-        pipe = Pipeline(t)
-        try:
-            if t["state"]=="processing":
-                pipe.generate()
-            elif t["state"]=="generated" and item:
-                pipe.display(item)
-                pipe.close()
-            elif t["state"] in ("shown","saved"):
-                pipe.close()
-        except Exception as exc:
-            reason = type(exc).__name__
-            if isinstance(exc,ValidationError):
-                reason += " · " + ", ".join(".".join(map(str,err["loc"]))+" ("+err["type"]+")"
-                    for err in exc.errors(include_input=False)[:3])
-            if type(exc) is ValueError and len(str(exc))<150:
-                reason += " · "+str(exc)
-            if isinstance(exc,httpx.HTTPStatusError):
-                reason += " · proveedor "+str(exc.response.status_code)
-            m.emit(t,pipe.stage,"failed",pipe.available,pipe.actual,dict(pipe.raw,error=reason),began=pipe.start)
-            raise HTTPException(503,"Pendiente en "+pipe.stage+" · "+reason) from None
+        return advance_owned(lock, cid, tid, item)
+
+
+def advance_owned(lock, cid, tid, item=None):
+    """El adaptador ya comprobó la pertenencia de la conversación."""
+    if not lock.execute("SELECT pg_try_advisory_xact_lock(hashtext(%s)) AS ok",(str(cid),)).fetchone()["ok"]:
+        raise HTTPException(409,"Turno en curso en otra solicitud.")
+    t = m.get_turn(lock,cid,tid)
+    pipe = Pipeline(t)
+    try:
+        if t["state"]=="processing":
+            pipe.generate()
+        elif t["state"]=="generated" and item:
+            pipe.display(item)
+            pipe.close()
+        elif t["state"] in ("shown","saved"):
+            pipe.close()
+    except Exception as exc:
+        reason = type(exc).__name__
+        if isinstance(exc,ValidationError):
+            reason += " · " + ", ".join(".".join(map(str,err["loc"]))+" ("+err["type"]+")"
+                for err in exc.errors(include_input=False)[:3])
+        if type(exc) is ValueError and len(str(exc))<150:
+            reason += " · "+str(exc)
+        if isinstance(exc,httpx.HTTPStatusError):
+            reason += " · proveedor "+str(exc.response.status_code)
+        m.emit(t,pipe.stage,"failed",pipe.available,pipe.actual,dict(pipe.raw,error=reason),began=pipe.start)
+        raise HTTPException(503,"Pendiente en "+pipe.stage+" · "+reason) from None
     return {"id":tid}
