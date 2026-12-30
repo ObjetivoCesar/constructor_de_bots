@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Message = "",
     [switch]$SkipGitPush,
     [switch]$SkipEnvUpload
@@ -100,9 +100,31 @@ $remoteGitScript = $remoteGitScript.Replace('__REMOTE_DIR__', $RemoteDir).Replac
 ($remoteGitScript -replace "`r", "") | & ssh @SshOpts $VpsHost "tr -d '\r' | bash -s"
 if ($LASTEXITCODE -ne 0) { throw "Falló git clone/pull en el VPS." }
 
-# 4. Subir .env.vps de forma segura (chmod 600, sin imprimir valores)
+# 4. Subir .env.vps de forma segura (LF, chmod 600, sin imprimir valores)
 Write-Host "`n[4/5] Sincronizando .env.vps (modo seguro 600)..." -ForegroundColor Yellow
 if (-not $SkipEnvUpload) {
+    # Normalizar a LF para evitar errores '\r' al hacer `source .env.vps` en Linux
+    $envBytes = [System.IO.File]::ReadAllBytes($LocalEnv)
+    $envText = [System.Text.Encoding]::UTF8.GetString($envBytes) -replace "`r`n", "`n" -replace "`r", "`n"
+    [System.IO.File]::WriteAllText($LocalEnv, $envText, (New-Object System.Text.UTF8Encoding($false)))
+
+    # Verificar solo nombres (booleanos, sin imprimir secretos) de claves críticas
+    $criticalKeys = @("JEV", "DEEPSEEK_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "ACTIVAQR_ADMIN_KEY", "HANDOFF_API_TOKEN", "HANDOFF_SIGNING_SECRET")
+    $kv = @{}
+    foreach ($line in ($envText -split "`n")) {
+        $trim = $line.Trim()
+        if ($trim -and -not $trim.StartsWith("#") -and $trim.Contains("=")) {
+            $parts = $trim -split "=", 2
+            $kv[$parts[0].Trim()] = $parts[1].Trim().Trim('"').Trim("'")
+        }
+    }
+    $emptyKeys = $criticalKeys | Where-Object { -not $kv.ContainsKey($_) -or -not $kv[$_] }
+    if ($emptyKeys) {
+        Write-Host "AVISO: claves vacías en .env.vps (sin mostrar valores): $($emptyKeys -join ', ')" -ForegroundColor Yellow
+    } else {
+        Write-Host "Claves críticas en .env.vps: todas SET." -ForegroundColor Green
+    }
+
     & scp @SshOpts $LocalEnv "${VpsHost}:${RemoteDir}/.env.vps"
     if ($LASTEXITCODE -ne 0) { throw "Falló scp de .env.vps." }
     & ssh @SshOpts $VpsHost "chmod 600 ${RemoteDir}/.env.vps"
