@@ -140,7 +140,8 @@ if os.getenv("APP_ENV") == "local":
     from app.integrated import router as integrated_router
     app.include_router(integrated_router)
     app.include_router(jev_router)
-    app.include_router(handoffs_router)
+
+app.include_router(handoffs_router)
 
 WIDGET_DIR = Path(os.environ.get("WIDGET_DIR", str(DEFAULT_WIDGET_DIR)))
 if WIDGET_DIR.is_dir():
