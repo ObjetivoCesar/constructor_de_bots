@@ -62,7 +62,7 @@ services:
       ACTIVAQR_BASE_URL: ${ACTIVAQR_BASE_URL:-https://activaqr.com}
       ACTIVAQR_ADMIN_KEY: ${ACTIVAQR_ADMIN_KEY:-}
       ALL_PAYPHONE_SHARED_TEST_CONFIRMED: ${ALL_PAYPHONE_SHARED_TEST_CONFIRMED:-0}
-      KNOWLEDGE_FILE: ${KNOWLEDGE_FILE:-/knowledge/ActivaQR_Expediente_y_FAQ_2026-12-29-v5.md}
+      KNOWLEDGE_FILE: ${KNOWLEDGE_FILE:-/app/knowledge/ActivaQR_Expediente_y_FAQ_2026-12-29-v5.md}
       LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/chat/completions}
       LLM_API_KEY: ${LLM_API_KEY:-}

@@ -176,11 +176,11 @@ curl -fsS "http://127.0.0.1:${API_PORT}/health" | head -c 300; echo ""
 HTTP_WIDGET="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/widget/")"
 echo "WIDGET_HTTP=$HTTP_WIDGET"
 test "$HTTP_WIDGET" -eq 200
-docker exec constructor_bots_api ls -1 /knowledge | head -n 10
+docker exec constructor_bots_api ls -1 /app/knowledge </dev/null | head -n 10
 echo "--- Puertos del stack (solo 127.0.0.1:${API_PORT}, sin 5432 ni Adminer) ---"
-docker compose -f "__COMPOSE_FILE__" --env-file .env.vps ps
+docker compose -f "__COMPOSE_FILE__" --env-file .env.vps ps </dev/null
 echo "--- Prueba RLS (0 filas sin app.company_id) ---"
-docker exec constructor_bots_db psql -U "$DB_APP" -d "$DB_NAME" -tAc "SELECT count(*) FROM company;" 2>/dev/null || echo "RLS_CHECK_SKIPPED_NO_COMPANY_TABLE"
+docker exec constructor_bots_db psql -U "$DB_APP" -d "$DB_NAME" -tAc "SELECT count(*) FROM company;" </dev/null 2>/dev/null || echo "RLS_CHECK_SKIPPED_NO_COMPANY_TABLE"
 '@
 $remoteDeployScript = $remoteDeployScript.Replace('__REMOTE_DIR__', $RemoteDir).Replace('__COMPOSE_FILE__', $ComposeFile)
 ($remoteDeployScript -replace "`r", "") | & ssh @SshOpts $VpsHost "tr -d '\r' | bash -s"
