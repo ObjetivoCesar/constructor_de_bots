@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$Message = "",
     [switch]$SkipGitPush,
     [switch]$SkipEnvUpload

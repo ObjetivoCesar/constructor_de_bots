@@ -6,11 +6,12 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 from uuid import UUID, uuid5
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
 
 from app import handoffs, integrated, jev, memory
 from app.config import get_settings
 from app.memory_contracts import Display, Send
+from app.stt import normalize_audio_upload, transcribe_audio
 
 LOCAL = os.getenv("APP_ENV") == "local"
 COOKIE = "all_chat_session"
@@ -149,6 +150,29 @@ def send(cid: UUID, item: Send, request: Request):
             raise HTTPException(409)
         memory.register(db, scope, cid, item, attribution_id=aid)
         return snapshot(db, cid)
+
+
+@router.post("/{cid}/audio", dependencies=[Depends(available_slot)])
+async def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = File(...)):
+    settings = get_settings()
+    with jev.tx() as (db, scope):
+        if session(request, db, scope)[0] != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+    try:
+        safe_name, mime = normalize_audio_upload(file.filename, file.content_type)
+    except ValueError:
+        raise HTTPException(415, "Formato de audio no compatible.") from None
+    max_bytes = max(1, settings.stt_max_audio_mb) * 1024 * 1024
+    audio_bytes = await file.read(max_bytes + 1)
+    if not audio_bytes:
+        raise HTTPException(422, "El audio está vacío.")
+    if len(audio_bytes) > max_bytes:
+        raise HTTPException(413, "El audio supera el tamaño máximo permitido.")
+    result = transcribe_audio(settings, audio_bytes, filename=safe_name, content_type=mime)
+    if result.status != "succeeded" or not result.text:
+        code = 422 if result.error_code == "STT_EMPTY_TRANSCRIPT" else 502
+        raise HTTPException(code, result.error_message or "No se pudo transcribir el audio.")
+    return {"text": result.text, "duration_seconds": result.audio_duration_seconds}
 
 
 @router.post("/{cid}/{tid}/advance", dependencies=[Depends(available_slot)])

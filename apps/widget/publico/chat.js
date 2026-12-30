@@ -41,8 +41,8 @@ const aviso = $("aviso");
 const retomar = $("retomar");
 const expired = new URLSearchParams(location.search).get("handoff") === "expired";
 const nodes = new Map();
-let cid, pending, busy = false;
-let greeting;
+let cid, pending, busy = false, recording = false;
+let greeting, recorder = null, audioStream = null, audioChunks = [];
 const storageKey = () => "chat-pending-" + cid;
 
 async function post(path, body) {
@@ -127,8 +127,17 @@ async function displayed(reply) {
 }
 
 function controls() {
-  campo.disabled = busy || !retomar.hidden || !cid;
-  $("enviar").disabled = campo.disabled || !campo.value.trim();
+  const bloqueado = busy || !retomar.hidden || !cid;
+  const hayTexto = !!campo.value.trim();
+  campo.disabled = bloqueado || recording;
+  $("adjuntar").disabled = bloqueado || recording;
+  $("camara").disabled = bloqueado || recording;
+  $("micro").hidden = hayTexto && !recording;
+  $("flecha").hidden = !hayTexto || recording;
+  const btn = $("enviar");
+  btn.disabled = bloqueado;
+  btn.classList.toggle("grabando", recording);
+  btn.setAttribute("aria-label", recording ? "Detener y enviar audio" : (hayTexto ? "Enviar" : "Grabar audio"));
 }
 function ajustarCampo() {
   const alFinal = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -199,9 +208,122 @@ async function avanzar() {
   }
 }
 retomar.onclick = avanzar;
+const menuAdj = $("menu-adjuntos");
+function toggleMenu(open) {
+  const next = open ?? menuAdj.hidden;
+  menuAdj.hidden = !next;
+  $("adjuntar").setAttribute("aria-expanded", String(next));
+}
+$("adjuntar").onclick = () => toggleMenu();
+$("camara").onclick = () => { toggleMenu(false); $("captura").click(); };
+document.querySelectorAll(".sheet-item").forEach(item => {
+  item.onclick = () => {
+    toggleMenu(false);
+    const pick = item.dataset.pick;
+    if (pick === "galeria") $("archivos").click();
+    if (pick === "camara") $("captura").click();
+    if (pick === "audio") $("archivo-audio").click();
+  };
+});
+chat.addEventListener("pointerdown", () => { if (!menuAdj.hidden) toggleMenu(false); });
+
+function previewFotos(files) {
+  if (!files?.length) return;
+  const cont = $("fotos");
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) continue;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.setAttribute("aria-label", "Quitar imagen");
+    const img = document.createElement("img");
+    img.src = URL.createObjectURL(file);
+    img.alt = file.name || "Imagen seleccionada";
+    btn.append(img);
+    btn.onclick = () => { URL.revokeObjectURL(img.src); btn.remove(); };
+    cont.append(btn);
+  }
+  aviso.textContent = "Vista previa lista. El envío y guardado de fotos se habilitará en el siguiente paso.";
+}
+$("archivos").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
+$("captura").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
+
+async function enviarAudioArchivo(file) {
+  if (!file || !cid || busy) return;
+  busy = true;
+  controls();
+  aviso.textContent = "Transcribiendo audio…";
+  try {
+    const form = new FormData();
+    form.append("file", file, file.name || "audio.webm");
+    const response = await fetch("/api/chat/" + cid + "/audio", {
+      method: "POST", cache: "no-store", credentials: "same-origin", body: form,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.text) {
+      throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo transcribir el audio.");
+    }
+    pending = {request_id: crypto.randomUUID(), text: data.text};
+    sessionStorage.setItem(storageKey(), JSON.stringify(pending));
+    busy = false;
+    await avanzar();
+  } catch (err) {
+    aviso.textContent = err.message || "No se pudo transcribir el audio.";
+    busy = false;
+    controls();
+  }
+}
+$("archivo-audio").onchange = event => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (file) enviarAudioArchivo(file);
+};
+
+async function alternarGrabacion() {
+  if (recording && recorder) {
+    recorder.stop();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    aviso.textContent = "Tu navegador no permite grabar audio aquí. Prueba desde el clip → Audio o abre en Chrome.";
+    return;
+  }
+  try {
+    audioStream = await navigator.mediaDevices.getUserMedia({audio: true});
+    const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" :
+      (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+    recorder = mime ? new MediaRecorder(audioStream, {mimeType: mime}) : new MediaRecorder(audioStream);
+    audioChunks = [];
+    recorder.ondataavailable = ev => { if (ev.data?.size) audioChunks.push(ev.data); };
+    recorder.onstop = () => {
+      recording = false;
+      audioStream?.getTracks().forEach(t => t.stop());
+      audioStream = null;
+      const type = recorder.mimeType || "audio/webm";
+      const ext = type.includes("mp4") ? ".m4a" : (type.includes("ogg") ? ".ogg" : ".webm");
+      const blob = new Blob(audioChunks, {type});
+      audioChunks = [];
+      controls();
+      if (blob.size > 0) enviarAudioArchivo(new File([blob], "nota-voz" + ext, {type}));
+    };
+    recorder.start();
+    recording = true;
+    aviso.textContent = "Grabando audio… toca el botón rojo para enviar.";
+    controls();
+  } catch {
+    aviso.textContent = "No se pudo acceder al micrófono. Revisa el permiso o abre en Chrome (⋮ → Abrir en Chrome).";
+    recording = false;
+    controls();
+  }
+}
+
 document.querySelector("form").onsubmit = event => {
   event.preventDefault();
   if ($("enviar").disabled || busy) return;
+  if (!menuAdj.hidden) toggleMenu(false);
+  if (recording || !campo.value.trim()) {
+    alternarGrabacion();
+    return;
+  }
   pending = {request_id: crypto.randomUUID(), text: campo.value};
   sessionStorage.setItem(storageKey(), JSON.stringify(pending));
   avanzar();
