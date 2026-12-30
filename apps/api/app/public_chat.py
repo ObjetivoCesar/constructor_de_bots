@@ -6,7 +6,10 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic
 from uuid import UUID, uuid5
 
+import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
+from pydantic import BaseModel, ConfigDict
+from typing import Literal
 
 from app import handoffs, integrated, jev, memory
 from app.config import get_settings
@@ -173,6 +176,113 @@ async def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = 
         code = 422 if result.error_code == "STT_EMPTY_TRANSCRIPT" else 502
         raise HTTPException(code, result.error_message or "No se pudo transcribir el audio.")
     return {"text": result.text, "duration_seconds": result.audio_duration_seconds}
+
+
+class PayCreateIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    method: Literal["paypal", "payphone", "transfer"]
+
+
+def _payment_order_id(cid: UUID) -> str:
+    return f"ALL-{str(cid).split('-')[0].upper()}"
+
+
+def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None):
+    fields = memory.dossier(db, contact, cid) or {}
+    name = (
+        fields.get("nombre_negocio")
+        or fields.get("nombre")
+        or fields.get("nombres")
+        or fallback_name
+        or "Cliente ActivaQR"
+    )
+    email = (fields.get("correo") or fields.get("email") or "").strip()
+    whatsapp = (fields.get("telefono") or fields.get("whatsapp") or "").strip()
+    return {"name": str(name).strip(), "email": email, "whatsapp": whatsapp}
+
+
+@router.post("/{cid}/pay")
+def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
+    settings = get_settings()
+    admin_key = os.getenv("ACTIVAQR_ADMIN_KEY", "").strip()
+    base_url = (os.getenv("ACTIVAQR_BASE_URL", "https://activaqr.com") or "https://activaqr.com").strip().rstrip("/")
+    if not admin_key:
+        raise HTTPException(
+            503,
+            "Los pagos en línea aún no tienen clave administrativa configurada en el servidor.",
+        )
+    with jev.tx() as (db, scope):
+        current, contact, _, name = session(request, db, scope)
+        if current != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        profile = _payment_profile(db, contact, cid, name)
+    if not profile["email"] or not profile["whatsapp"]:
+        raise HTTPException(
+            422,
+            "Primero envía tu correo y WhatsApp público en el chat para generar tu link de pago.",
+        )
+    order_id = _payment_order_id(cid)
+    payload = {
+        "order_id": order_id,
+        "method": body.method,
+        "name": profile["name"],
+        "email": profile["email"],
+        "whatsapp": profile["whatsapp"],
+    }
+    try:
+        res = httpx.post(
+            f"{base_url}/api/payments/chat/create",
+            headers={"Content-Type": "application/json", "x-admin-key": admin_key},
+            json=payload,
+            timeout=15,
+            follow_redirects=False,
+        )
+        data = res.json() if res.content else {}
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "No se pudo conectar con ActivaQR para crear el link de pago.") from None
+    if res.status_code in (401, 403):
+        raise HTTPException(502, "ActivaQR rechazó la credencial del servidor.")
+    if res.status_code >= 400 or not isinstance(data, dict) or not data.get("success"):
+        msg = data.get("error") if isinstance(data, dict) else None
+        raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.")
+    return {
+        "order_id": data.get("order_id", order_id),
+        "method": data.get("method", body.method),
+        "amount_usd": data.get("amount_usd"),
+        "payment_url": data.get("payment_url"),
+        "message": data.get("message"),
+        "bank_details": data.get("bank_details"),
+    }
+
+
+@router.get("/{cid}/pay/status")
+def check_payment_status(cid: UUID, request: Request):
+    admin_key = os.getenv("ACTIVAQR_ADMIN_KEY", "").strip()
+    base_url = (os.getenv("ACTIVAQR_BASE_URL", "https://activaqr.com") or "https://activaqr.com").strip().rstrip("/")
+    if not admin_key:
+        raise HTTPException(503, "Los pagos en línea aún no están habilitados en el servidor.")
+    with jev.tx() as (db, scope):
+        if session(request, db, scope)[0] != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+    order_id = _payment_order_id(cid)
+    try:
+        res = httpx.get(
+            f"{base_url}/api/payments/status",
+            headers={"x-admin-key": admin_key},
+            params={"order_id": order_id},
+            timeout=12,
+            follow_redirects=False,
+        )
+        data = res.json() if res.content else {}
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "No se pudo verificar el pago en ActivaQR.") from None
+    if res.status_code >= 400 or not isinstance(data, dict):
+        raise HTTPException(502, "No se pudo verificar el estado del pago.")
+    return {
+        "order_id": data.get("order_id", order_id),
+        "verified": bool(data.get("verified")),
+        "payments": data.get("payments") or [],
+    }
 
 
 @router.post("/{cid}/{tid}/advance", dependencies=[Depends(available_slot)])

@@ -4,15 +4,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Widget público</title>
 <link rel="icon" href="marca/logo.png">
-<link rel="stylesheet" href="chat.css?v=4">
+<link rel="stylesheet" href="chat.css?v=5">
 <script src="marca/identidad.js"></script>
-<script defer src="chat.js?v=4"></script>
+<script defer src="chat.js?v=5"></script>
 <body>
 <iframe title="Abriendo el chat" src="marca/loader.html" id="loader" sandbox="allow-scripts"></iframe>
 <main inert>
   <header>
     <button id="perfil" aria-label="Ver logo"><img src="marca/logo.png" alt=""></button>
     <div><strong id="empresa"></strong><small id="producto"></small></div>
+    <button id="pagar-btn" class="hdr-pay" type="button" aria-label="Pagar">Pagar</button>
     <button id="reiniciar" aria-label="Recargar conversación">↻</button>
   </header>
   <section id="chat" role="log" aria-label="Conversación">
@@ -38,6 +39,10 @@
           <span class="sheet-icon ic-audio"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="7" rx="2"/><rect x="17" y="13" width="4" height="7" rx="2"/></svg></span>
           <span class="sheet-label">Audio</span>
         </button>
+        <button type="button" class="sheet-item" data-pick="pagar" role="menuitem">
+          <span class="sheet-icon ic-pago"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg></span>
+          <span class="sheet-label">Pagar</span>
+        </button>
       </div>
     </div>
     <form>
@@ -49,13 +54,15 @@
         <button type="button" id="camara" aria-label="Tomar foto">
           <svg viewBox="0 0 24 24"><path d="M2 8Q2 6 4 6H7L9 3H15L17 6H20Q22 6 22 8V19Q22 21 20 21H4Q2 21 2 19Z"/><circle cx="12" cy="13" r="4"/></svg>
         </button>
+        <button type="button" id="mic-btn" aria-label="Grabar audio">
+          <svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10V11a7 7 0 0 0 14 0V10M12 18V22"/></svg>
+        </button>
         <input id="archivos" type="file" hidden multiple accept="image/jpeg,image/png,image/webp">
         <input id="captura" type="file" hidden accept="image/*" capture="environment">
         <input id="archivo-audio" type="file" hidden accept="audio/*,.m4a,.mp3,.ogg,.wav,.webm">
       </div>
-      <button id="enviar" type="submit" aria-label="Grabar audio" disabled>
-        <svg id="micro" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10V11a7 7 0 0 0 14 0V10M12 18V22"/></svg>
-        <svg id="flecha" hidden viewBox="0 0 24 24"><path d="M3 3 22 12 3 21 6 12ZM6 12H21"/></svg>
+      <button id="enviar" type="submit" aria-label="Enviar" disabled>
+        <svg id="flecha" viewBox="0 0 24 24"><path d="M3 3 22 12 3 21 6 12ZM6 12H21"/></svg>
       </button>
     </form>
   </footer>

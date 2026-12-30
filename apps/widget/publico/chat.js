@@ -132,12 +132,10 @@ function controls() {
   campo.disabled = bloqueado || recording;
   $("adjuntar").disabled = bloqueado || recording;
   $("camara").disabled = bloqueado || recording;
-  $("micro").hidden = hayTexto && !recording;
-  $("flecha").hidden = !hayTexto || recording;
-  const btn = $("enviar");
-  btn.disabled = bloqueado;
-  btn.classList.toggle("grabando", recording);
-  btn.setAttribute("aria-label", recording ? "Detener y enviar audio" : (hayTexto ? "Enviar" : "Grabar audio"));
+  $("mic-btn").disabled = bloqueado;
+  $("mic-btn").classList.toggle("grabando", recording);
+  $("mic-btn").setAttribute("aria-label", recording ? "Detener y enviar audio" : "Grabar audio");
+  $("enviar").disabled = bloqueado || recording || !hayTexto;
 }
 function ajustarCampo() {
   const alFinal = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -216,6 +214,8 @@ function toggleMenu(open) {
 }
 $("adjuntar").onclick = () => toggleMenu();
 $("camara").onclick = () => { toggleMenu(false); $("captura").click(); };
+$("mic-btn").onclick = () => { toggleMenu(false); alternarGrabacion(); };
+$("pagar-btn").onclick = () => { toggleMenu(false); abrirPagos(); };
 document.querySelectorAll(".sheet-item").forEach(item => {
   item.onclick = () => {
     toggleMenu(false);
@@ -223,8 +223,89 @@ document.querySelectorAll(".sheet-item").forEach(item => {
     if (pick === "galeria") $("archivos").click();
     if (pick === "camara") $("captura").click();
     if (pick === "audio") $("archivo-audio").click();
+    if (pick === "pagar") abrirPagos();
   };
 });
+
+async function abrirPagos() {
+  if (!cid) {
+    aviso.textContent = "Espera a que se abra la conversación para pagar.";
+    return;
+  }
+  const wrap = document.createElement("div");
+  const title = crear("strong", "Elige tu método de pago");
+  const sub = crear("small", "Contacto Digital · ActivaQR");
+  const list = document.createElement("div");
+  list.className = "pay-methods";
+  const opciones = [
+    ["payphone", "PayPhone (tarjeta)", "USD 42.50"],
+    ["paypal", "PayPal", "USD 40.25"],
+    ["transfer", "Transferencia bancaria", "USD 40.25"],
+  ];
+  const out = document.createElement("div");
+  for (const [method, label, price] of opciones) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "pay-card";
+    const left = document.createElement("span");
+    left.textContent = label;
+    const right = document.createElement("span");
+    right.textContent = price;
+    b.append(left, right);
+    b.onclick = () => iniciarPago(method, out);
+    list.append(b);
+  }
+  wrap.append(title, sub, list, out);
+  mostrar(wrap);
+}
+
+async function iniciarPago(method, out) {
+  out.replaceChildren(crear("p", "Generando enlace de pago…"));
+  try {
+    const res = await fetch("/api/chat/" + cid + "/pay", {
+      method: "POST", cache: "no-store", credentials: "same-origin",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({method}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo generar el enlace de pago.");
+    }
+    const box = document.createElement("div");
+    box.className = "pay-result";
+    box.textContent = data.message || ("Pedido: " + data.order_id + " · USD " + data.amount_usd);
+    const items = [box];
+    if (data.payment_url && data.payment_url.startsWith("https://")) {
+      const a = document.createElement("a");
+      a.className = "pay-link";
+      a.href = data.payment_url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = method === "transfer" ? "Ver datos y subir comprobante" : "Abrir enlace de pago";
+      items.push(a);
+    }
+    const checkBtn = document.createElement("button");
+    checkBtn.type = "button";
+    checkBtn.textContent = "Verificar si ya se acreditó";
+    checkBtn.onclick = async () => {
+      checkBtn.disabled = true;
+      try {
+        const st = await fetch("/api/chat/" + cid + "/pay/status", {cache: "no-store", credentials: "same-origin"});
+        const info = await st.json().catch(() => ({}));
+        const msg = crear("p", info.verified ? "✅ Pago verificado correctamente." : "⏳ Pago aún pendiente de verificación.");
+        out.append(msg);
+      } finally {
+        checkBtn.disabled = false;
+      }
+    };
+    items.push(checkBtn);
+    out.replaceChildren(...items);
+  } catch (err) {
+    const p = crear("p", err.message || "Error al generar el enlace de pago.");
+    p.className = "pay-result";
+    out.replaceChildren(p);
+  }
+}
 chat.addEventListener("pointerdown", () => { if (!menuAdj.hidden) toggleMenu(false); });
 
 function previewFotos(files) {
@@ -318,12 +399,8 @@ async function alternarGrabacion() {
 
 document.querySelector("form").onsubmit = event => {
   event.preventDefault();
-  if ($("enviar").disabled || busy) return;
+  if ($("enviar").disabled || busy || recording || !campo.value.trim()) return;
   if (!menuAdj.hidden) toggleMenu(false);
-  if (recording || !campo.value.trim()) {
-    alternarGrabacion();
-    return;
-  }
   pending = {request_id: crypto.randomUUID(), text: campo.value};
   sessionStorage.setItem(storageKey(), JSON.stringify(pending));
   avanzar();

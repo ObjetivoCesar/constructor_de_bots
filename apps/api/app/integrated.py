@@ -397,7 +397,18 @@ class Pipeline:
                         self.raw.setdefault("omitidos",[]).append(dict(tipo=key,cita=entry.cita,
                             mensajes=refs,motivo="Cita de un turno anterior. No se registra como nueva."))
                     setattr(summary,key,current)
-                require(all(f.valor.strip() and f.valor in f.cita for f in summary.datos),"Valor de ficha sin respaldo literal")
+                user_texts = [x["raw_text"] for x in messages if x.get("role") == "user"]
+                valid_datos = []
+                for f in summary.datos:
+                    val = f.valor.strip()
+                    if val and (val in f.cita or any(val in txt for txt in user_texts)):
+                        valid_datos.append(f)
+                    else:
+                        self.raw.setdefault("omitidos", []).append(dict(
+                            tipo="dato", campo=f.campo, cita=f.cita,
+                            motivo="Valor de ficha sin respaldo literal en mensajes del cliente."
+                        ))
+                summary.datos = valid_datos
                 require(all(tag.nombre.strip() for tag in summary.etiquetas),"Etiqueta sin nombre")
                 require(len({f.campo for f in summary.datos})==len(summary.datos),"Campo de ficha duplicado")
                 return summary.model_dump(mode="json")
