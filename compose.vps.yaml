@@ -84,6 +84,10 @@ services:
       STT_MODEL: ${STT_MODEL:-whisper-large-v3-turbo}
       STT_TIMEOUT_SECONDS: ${STT_TIMEOUT_SECONDS:-60}
       STT_MAX_AUDIO_MB: ${STT_MAX_AUDIO_MB:-25}
+      HANDOFF_API_TOKEN: ${HANDOFF_API_TOKEN:-}
+      HANDOFF_SIGNING_SECRET: ${HANDOFF_SIGNING_SECRET:-}
+      HANDOFF_PUBLIC_BASE_URL: ${HANDOFF_PUBLIC_BASE_URL:-https://activaqr-chat.178.238.238.158.sslip.io}
+      HANDOFF_TTL_SECONDS: ${HANDOFF_TTL_SECONDS:-86400}
     volumes:
       - ./.agents/skills/bibliotecario-datos/contracts:/contracts:ro
       - ./products/activaqr/contacto-digital/evaluation:/evaluation:ro

@@ -31,6 +31,7 @@ from app.contracts import (
 from app.database import ScopeResolutionError, TrustedScope, scoped_transaction
 from app.context import History, VERSION as CONTEXT_VERSION, ROUTES, history_adapter, interpret
 from app.events import EventBroker
+from app.handoffs import router as handoffs_router
 from app.jev import router as jev_router
 from app.knowledge import (
     DOSSIER_COMPONENT,
@@ -139,6 +140,7 @@ if os.getenv("APP_ENV") == "local":
     from app.integrated import router as integrated_router
     app.include_router(integrated_router)
     app.include_router(jev_router)
+    app.include_router(handoffs_router)
 
 WIDGET_DIR = Path(os.environ.get("WIDGET_DIR", str(DEFAULT_WIDGET_DIR)))
 if WIDGET_DIR.is_dir():

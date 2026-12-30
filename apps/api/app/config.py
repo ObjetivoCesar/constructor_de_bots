@@ -56,6 +56,12 @@ class Settings(BaseModel):
     stt_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
     max_audio_bytes: int = Field(default=25 * 1024 * 1024, gt=0)
 
+    # Handoff WhatsApp -> widget (atribución solo al abrir el enlace).
+    handoff_api_token: str = ""
+    handoff_signing_secret: str = ""
+    handoff_public_base_url: str = "https://activaqr-chat.178.238.238.158.sslip.io"
+    handoff_ttl_seconds: int = Field(default=86400, ge=60, le=604800)
+
     @classmethod
     def from_environment(cls) -> "Settings":
         import os
@@ -146,6 +152,13 @@ class Settings(BaseModel):
             stt_model=os.environ.get("STT_MODEL", "whisper-large-v3-turbo").strip(),
             stt_timeout_seconds=float(os.environ.get("STT_TIMEOUT_SECONDS", "60")),
             max_audio_bytes=int(os.environ.get("STT_MAX_AUDIO_MB", "25")) * 1024 * 1024,
+            handoff_api_token=os.environ.get("HANDOFF_API_TOKEN", "").strip(),
+            handoff_signing_secret=os.environ.get("HANDOFF_SIGNING_SECRET", "").strip(),
+            handoff_public_base_url=os.environ.get(
+                "HANDOFF_PUBLIC_BASE_URL",
+                "https://activaqr-chat.178.238.238.158.sslip.io",
+            ).strip().rstrip("/"),
+            handoff_ttl_seconds=int(os.environ.get("HANDOFF_TTL_SECONDS", "86400")),
         )
 
 
