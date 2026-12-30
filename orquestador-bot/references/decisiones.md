@@ -262,3 +262,15 @@ ActivaQR — Contacto Digital es un único producto para múltiples sectores. In
 
 ### Instrucción comercial de César · Sesión 40 · 2026-12-30
 César pide actualizar `prompts-por-nicho.md` para salir a trabajar los nichos con mayor probabilidad comercial de ActivaQR — Contacto Digital, priorizando la captación de asociados que ganan cashback. Se toma como base la síntesis de Astra Comercial del 22–23 de diciembre de 2026 y el piloto de Loja. No se aprueban condiciones comerciales nuevas (porcentajes de asociado, reparto o retiro del cashback, descuentos de distribuidor ni promociones) ni se modifica el bot, otros productos o canales. `preguntas-publicas.md` sigue siendo la única autoridad del producto. Sin nuevo ADR.
+
+### Instrucción de César · Sesión 42 · 2026-12-30
+Una sola biblioteca comercial de Contacto Digital para necesidades, razonamiento y aprendizajes verificados. Conservar originales para auditoría. Investigación de asociados separada del bot. Sin aprobación de ADR, condiciones nuevas ni autorización de despliegue.
+
+### Encargo de César · Sesión 43 · Seguimiento web
+Preparar el plan y las skills para otro chat. Evitar costes de WhatsApp, ofrecer calendario solo ante interés en retomar, respetar negativas y considerar guardar el contacto oficial por separado. [Plan de seguimiento web](../insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md). Sin ADR nuevo. Modelo, permisos e integración pendientes de validación.
+
+### Sesión 44 · 30 de diciembre de 2026 · Aprobación de diseño S1
+César respondió «Aprobado» a la solicitud de implementar el [recorrido S1](../insumos-referencia/H6-S1-intencion.svg) en laboratorio. Solo diseño e implementación de intención. Sin ADR nuevo, aprobación funcional ni autorización de S2.
+
+### Sesión 45 · Excepción operativa de César
+Autorizó construir S1–S11 de seguimiento en un bloque, ejecutar comprobaciones técnicas y desplegar en pruebas aisladas con validación personal conjunta al final. No autoriza producción, canales ni cierre funcional. Sin ADR nuevo.

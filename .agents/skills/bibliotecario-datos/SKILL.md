@@ -47,6 +47,10 @@ RECEIVED -> SCOPE_CHECK -> SCHEMA_VALIDATE -> ROLE_BINDING_CHECK -> IDEMPOTENCY_
 
 ## 3. Tabla de navegación
 
+**Seguimiento web en ensayo aislado.** Sesión 45. Extensión local 0.2.0 en apps/api/app/follow_contracts.py y follow_store.py, migración 09 solo en PostgreSQL desechable. Consulta el alcance del ensayo y no lo habilites en el canal público. Antes de tocar tareas, agenda o reanudación, lee el [plan de Hito 6](../../../orquestador-bot/insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md). La versión 0.1.0 no admite estos intentos. Hasta validar contratos y esquema, rechaza operaciones desconocidas. No reutilices campos de ficha o etiquetas para simular tareas.
+
+Vincula cada gestión a empresa, producto, contacto, conversación, turno y mensaje con cita verificada. Distingue la solicitud, la aceptación, el vencimiento y el resultado. Separa consultas, altas y correcciones con versión y testigo. El adaptador de calendario genera archivos fuera de esta puerta. Una descarga no acredita importación, aviso ni consentimiento para contacto externo. La agenda solo accede por operaciones autorizadas. El retorno requiere comprobar identidad y permisos sobre el hilo original.
+
 | Archivo | Propósito |
 |---|---|
 | [router.md](router.md) | Coste y capa exacta (Capa 0 determinística vs LLM) |

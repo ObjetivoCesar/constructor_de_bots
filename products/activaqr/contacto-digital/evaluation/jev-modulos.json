@@ -58,14 +58,14 @@
     },
     "retomar": {
       "label": "04 · Seguimiento",
-      "pregunta": "¿La persona desea continuar, consultar, modificar, aplazar o finalizar una gestión que inició anteriormente con nuestra empresa?",
+      "pregunta": "¿Pide contacto futuro incluso por primera vez, responde a una oferta de recordatorio o desea continuar, consultar, modificar, aplazar o finalizar una gestión?",
       "contexto": "Identifica la gestión anterior, su etapa, los compromisos y quién debía actuar. Considera propuestas, cotizaciones, pedidos, pagos, soporte, reuniones y documentos. Interpreta expresiones breves usando los antecedentes.\n\nIMPORTANTE. «Ya estoy listo» puede retomar una compra aplazada, responder a una instrucción inmediata de soporte o confirmar disponibilidad para una reunión. Distingue una conversación continua de una gestión pendiente que se reanuda. Respeta la decisión más reciente y el alcance de cualquier negativa. Un cambio de asunto desplaza el pendiente anterior. No inventes acuerdos.",
       "criteria": {
         "retomar": "Reanuda una gestión pendiente.",
         "estado": "Consulta su avance.",
         "cumplir_compromiso": "Informa que cumplió un acuerdo previo.",
         "modificar": "Solicita cambiar condiciones de la gestión.",
-        "aplazar": "Pide continuar más adelante.",
+        "aplazar": "Pide continuar o recibir contacto más adelante, incluso en el primer mensaje, o acepta un recordatorio ofrecido sin ambigüedad. Un plazo aislado sin referente es indeterminado.",
         "cancelar": "Desiste de la gestión actual.",
         "no_contactar": "Pide detener futuros contactos.",
         "indeterminado": "Hay indicios de seguimiento pero falta contexto.",

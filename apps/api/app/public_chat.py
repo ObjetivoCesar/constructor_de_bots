@@ -18,13 +18,7 @@ from app.stt import normalize_audio_upload, transcribe_audio
 
 LOCAL = os.getenv("APP_ENV") == "local"
 COOKIE = "all_chat_session"
-_raw_library = os.getenv("CHAT_LIBRARY_VERSION", "V1").strip().upper()
-if _raw_library in ("", "NONE"):
-    LIBRARY = None
-elif _raw_library in ("V1", "V2"):
-    LIBRARY = _raw_library
-else:
-    raise RuntimeError(f"CHAT_LIBRARY_VERSION inválida: {_raw_library!r} (usa V1, V2 o none)")
+LIBRARY = memory.LIBRARY
 
 
 # Acota el trabajo concurrente de proveedores por proceso sin confiar en cabeceras de IP.
@@ -64,23 +58,25 @@ router = APIRouter(prefix="/api/chat", dependencies=[Depends(same_origin)])
 
 
 def conversation_id(scope, origin):
-    # Separar la comparación del historial sin biblioteca, conservando el contacto.
-    key = f"{origin}:library:{LIBRARY}" if LIBRARY else origin
-    return uuid5(scope.product_id, key)
+    return uuid5(scope.product_id, f"{origin}:commercial")
 
 
-def resume(db, scope, contact, cid, opening):
+def resume(db, scope, contact, origin, opening):
+    cid = conversation_id(scope, origin)
     if opening:
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("open:" + str(cid),))
-    row = db.execute("SELECT library_version FROM conversation WHERE id=%s AND contact_id=%s",
-                     (cid, contact)).fetchone()
+    # Solo para recuperar el historial del mismo origen. No fusionar fichas de pruebas.
+    candidates = [cid, *(uuid5(scope.product_id, f"{origin}:library:{v}") for v in ("V1","V2")),
+                  uuid5(scope.product_id, origin)]
+    row = db.execute("""SELECT id FROM conversation
+        WHERE contact_id=%s AND id=ANY(%s) AND company_id=%s AND product_id=%s
+        ORDER BY (id=%s) DESC, created_at DESC, id LIMIT 1""",
+        (contact, candidates, scope.company_id, scope.product_id, cid)).fetchone()
     if row:
-        if row["library_version"] != LIBRARY:
-            raise HTTPException(409, "La biblioteca de la conversación no coincide.")
-        return
+        return row["id"]
     if not opening:
         raise HTTPException(401)
-    memory.create_conversation(db, scope, contact, cid, LIBRARY)
+    return memory.create_conversation(db, scope, contact, cid, LIBRARY)
 
 
 def session(request, db, scope, response=None):
@@ -100,20 +96,18 @@ def session(request, db, scope, response=None):
         if not row:
             raise HTTPException(403)
         # Una conversación estable por canje, incluso con varias pestañas.
-        cid = conversation_id(scope, "handoff:" + str(aid))
-        resume(db, scope, contact, cid, response is not None)
+        cid = resume(db, scope, contact, "handoff:" + str(aid), response is not None)
         return cid, contact, aid, row["display_name_tentative"]
 
     token = request.cookies.get(COOKIE)
     if token:
-        cid = conversation_id(scope, "web:" + token)
         try:
             contact = memory.owner(db, token)
         except HTTPException as exc:
             if response is None or exc.status_code not in (403, 404):
                 raise HTTPException(401) from None
         else:
-            resume(db, scope, contact, cid, response is not None)
+            cid = resume(db, scope, contact, "web:" + token, response is not None)
             return cid, contact, None, None
     if response is None:
         raise HTTPException(401)
@@ -135,9 +129,8 @@ def snapshot(db, cid):
 
 @router.post("/open")
 def open_chat(request: Request, response: Response):
-    if LIBRARY:
-        integrated.check_provider()
-        integrated.sector_library(LIBRARY)
+    integrated.check_provider()
+    memory.commercial_library()
     with jev.tx() as (db, scope):
         cid, _, _, name = session(request, db, scope, response)
         return dict(snapshot(db, cid), name=name)
@@ -156,7 +149,8 @@ def send(cid: UUID, item: Send, request: Request):
 
 
 @router.post("/{cid}/audio", dependencies=[Depends(available_slot)])
-async def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = File(...)):
+def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = File(...)):
+    # FastAPI ejecuta esta ruta síncrona en el pool, incluidos PostgreSQL y STT.
     settings = get_settings()
     with jev.tx() as (db, scope):
         if session(request, db, scope)[0] != cid:
@@ -166,15 +160,20 @@ async def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = 
     except ValueError:
         raise HTTPException(415, "Formato de audio no compatible.") from None
     max_bytes = max(1, settings.max_audio_bytes)
-    audio_bytes = await file.read(max_bytes + 1)
+    audio_bytes = file.file.read(max_bytes + 1)
     if not audio_bytes:
         raise HTTPException(422, "El audio está vacío.")
     if len(audio_bytes) > max_bytes:
         raise HTTPException(413, "El audio supera el tamaño máximo permitido.")
     result = transcribe_audio(settings, audio_bytes, filename=safe_name, content_type=mime)
     if result.status != "succeeded" or not result.text:
-        code = 422 if result.error_code == "STT_EMPTY_TRANSCRIPT" else 502
-        raise HTTPException(code, result.error_message or "No se pudo transcribir el audio.")
+        if result.error_code in {"STT_EMPTY_TRANSCRIPT", "STT_HTTP_400"}:
+            raise HTTPException(422, "No pudimos reconocer la voz. Prueba con otro audio.")
+        if result.error_code == "STT_HTTP_413":
+            raise HTTPException(413, "El audio supera el tamaño permitido.")
+        raise HTTPException(502, "No pudimos transcribir el audio en este momento.")
+    if len(result.text) > 20000 or "\x00" in result.text:
+        raise HTTPException(422, "La transcripción no se puede enviar. Prueba con audios más cortos.")
     return {"text": result.text, "duration_seconds": result.audio_duration_seconds}
 
 
@@ -203,7 +202,7 @@ def _dossier_text(fields: dict, *keys: str) -> str:
 
 def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None):
     fields = memory.dossier(db, contact, cid) or {}
-    name = _dossier_text(fields, "nombre_negocio")
+    name = _dossier_text(fields, "nombre_negocio", "empresa")
     if not name:
         first = _dossier_text(fields, "nombres", "nombre")
         last = _dossier_text(fields, "apellidos")
@@ -323,7 +322,13 @@ def advance(cid: UUID, tid: UUID, request: Request, item: Display | None = None)
             integrated.advance_owned(db, cid, tid, item)
         except HTTPException as exc:
             # Los diagnósticos del motor solo corresponden al Inspector.
-            raise HTTPException(exc.status_code, "No se pudo completar el turno.") from None
+            headers = {}
+            if exc.status_code==503:
+                row = db.execute("SELECT state FROM conversation_turn WHERE id=%s AND conversation_id=%s",
+                                 (tid,cid)).fetchone()
+                if row:
+                    headers["X-Turn-Recovery"] = "TURN_SHOWN" if row["state"] in ("shown","saved") else "TURN_SAVED"
+            raise HTTPException(exc.status_code, "No se pudo completar el turno.",headers=headers) from None
         return snapshot(db, cid)
 
 

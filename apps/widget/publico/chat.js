@@ -54,7 +54,10 @@ async function post(path, body) {
     headers: {"Content-Type":"application/json"},
     body: JSON.stringify(body ?? null),
   });
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) {
+    const recovery = response.headers.get("X-Turn-Recovery");
+    throw new Error(recovery || String(response.status));
+  }
   return response.json();
 }
 
@@ -156,6 +159,18 @@ campo.onkeydown = event => {
   }
 };
 
+async function cerrarTurno(snapshot) {
+  while (snapshot.last && snapshot.last.state !== "closed") {
+    const turn = snapshot.last;
+    const receipt = turn.state === "generated" ? await displayed(snapshot.messages.at(-1)) : null;
+    escribir(turn.state === "processing");
+    aviso.textContent = turn.state === "processing" ? "" : "Guardando conversación…";
+    snapshot = await post(cid + "/" + turn.id + "/advance", receipt);
+    await render(snapshot);
+    if (snapshot.last?.id === turn.id && snapshot.last.state === turn.state) throw new Error("pending");
+  }
+}
+
 async function avanzar() {
   if (busy) return;
   busy = true;
@@ -164,40 +179,43 @@ async function avanzar() {
   try {
     aviso.textContent = pending ? "Enviando…" : "Abriendo conversación…";
     let snapshot;
-    if (!pending) {
+    if (!pending || retomar.dataset.resume) {
       snapshot = await post("open");
       await render(snapshot);
-      pending = JSON.parse(sessionStorage.getItem(storageKey()) || "null");
+      if (!pending) {
+        try { pending = JSON.parse(sessionStorage.getItem(storageKey()) || "null"); }
+        catch { pending = null; }
+      }
       if (pending && snapshot.last?.request_id === pending.request_id) {
         pending = null;
-        sessionStorage.removeItem(storageKey());
+        try { sessionStorage.removeItem(storageKey()); } catch { /* Sin almacenamiento local. */ }
+        campo.value = "";
       }
+      await cerrarTurno(snapshot);
     }
     if (pending) {
       snapshot = await post(cid + "/send", pending);
       await render(snapshot);
-      sessionStorage.removeItem(storageKey());
+      try { sessionStorage.removeItem(storageKey()); } catch { /* El servidor ya confirmó. */ }
       pending = null;
       campo.value = "";
       ajustarCampo();
+      await cerrarTurno(snapshot);
     }
-    while (snapshot.last && snapshot.last.state !== "closed") {
-      const turn = snapshot.last;
-      const receipt = turn.state === "generated" ? await displayed(snapshot.messages.at(-1)) : null;
-      escribir(turn.state === "processing");
-      aviso.textContent = turn.state === "processing" ? "" : "Guardando conversación…";
-      snapshot = await post(cid + "/" + turn.id + "/advance", receipt);
-      await render(snapshot);
-      if (snapshot.last?.id === turn.id && snapshot.last.state === turn.state) throw new Error("pending");
-    }
+    delete retomar.dataset.resume;
     aviso.textContent = "";
   } catch (err) {
+    retomar.dataset.resume = "1";
     if (err.message === "401") {
       aviso.textContent = "La sesión caducó. Vuelve a abrir el chat.";
       retomar.textContent = "Volver a abrir";
       retomar.onclick = () => location.reload();
     } else {
-      aviso.textContent = err.message === "hidden" ? "Vuelve al chat para continuar." :
+      aviso.textContent = err.message === "TURN_SAVED" ? "Tu mensaje quedó guardado. Pulsa Reintentar para continuar sin volver a enviarlo." :
+        err.message === "TURN_SHOWN" ? "La respuesta ya se mostró. Pulsa Reintentar para terminar de guardarla." :
+        err.message === "409" ? "Hay otra operación en curso. Al reintentar recuperaré la conversación." :
+        err.message === "429" ? "Espera un momento antes de reintentar." :
+        err.message === "hidden" ? "Vuelve al chat para continuar." :
         "No se pudo completar la conversación. Puedes volver a intentarlo.";
     }
     retomar.hidden = false;
@@ -344,30 +362,67 @@ function previewFotos(files) {
 $("archivos").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 $("captura").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 
+function prepararEnvio(text) {
+  pending = {request_id: crypto.randomUUID(), text};
+  // Si la pestaña bloquea el almacenamiento, el reintento aún conserva el ID en memoria.
+  try { sessionStorage.setItem(storageKey(), JSON.stringify(pending)); } catch {}
+}
+
+function ofrecerReintentoAudio(file, hilo) {
+  const acciones = crear("div");
+  const reintentar = crear("button", "Reintentar transcripción");
+  const descartar = crear("button", "Descartar audio");
+  acciones.style.cssText = "display:flex;justify-content:space-around;background:white;border-radius:10px";
+  acciones.append(reintentar, descartar);
+  aviso.after(acciones);
+  aviso.textContent = "No pudimos transcribir el audio. Lo conservamos solo en esta pestaña hasta que recargues.";
+  function liberar() {
+    acciones.remove();
+    busy = false;
+    aviso.textContent = "";
+    controls();
+  }
+  descartar.onclick = liberar;
+  reintentar.onclick = () => {
+    liberar();
+    if (cid === hilo) enviarAudioArchivo(file);
+    else aviso.textContent = "La conversación cambió. El audio no se envió.";
+  };
+}
+
 async function enviarAudioArchivo(file) {
   if (!file || !cid || busy) return;
+  const hilo = cid;
   busy = true;
   controls();
   aviso.textContent = "Transcribiendo audio…";
+  let response, data;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 90000);
   try {
     const form = new FormData();
     form.append("file", file, file.name || "audio.webm");
-    const response = await fetch("/api/chat/" + cid + "/audio", {
-      method: "POST", cache: "no-store", credentials: "same-origin", body: form,
+    response = await fetch("/api/chat/" + hilo + "/audio", {
+      method: "POST", cache: "no-store", credentials: "same-origin", body: form, signal: controller.signal,
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.text) {
-      throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo transcribir el audio.");
-    }
-    pending = {request_id: crypto.randomUUID(), text: data.text};
-    sessionStorage.setItem(storageKey(), JSON.stringify(pending));
-    busy = false;
-    await avanzar();
-  } catch (err) {
-    aviso.textContent = err.message || "No se pudo transcribir el audio.";
-    busy = false;
-    controls();
+    data = await response.json().catch(() => null);
+  } catch {
+    return ofrecerReintentoAudio(file, hilo);
+  } finally {
+    clearTimeout(timeout);
   }
+  if (response.status >= 500 || [408,429].includes(response.status) ||
+      (response.ok && (typeof data?.text !== "string" || !data.text.trim()))) {
+    return ofrecerReintentoAudio(file, hilo);
+  }
+  busy = false;
+  if (!response.ok || cid !== hilo || [...data.text].length > 20000 || data.text.includes("\0")) {
+    aviso.textContent = typeof data?.detail === "string" ? data.detail : "No se envió el audio. Revisa la sesión o prueba con un audio más corto.";
+    controls();
+    return;
+  }
+  prepararEnvio(data.text);
+  await avanzar();
 }
 $("archivo-audio").onchange = event => {
   const file = event.target.files?.[0];
@@ -375,15 +430,27 @@ $("archivo-audio").onchange = event => {
   if (file) enviarAudioArchivo(file);
 };
 
+function liberarMicrofono() {
+  audioStream?.getTracks().forEach(t => t.stop());
+  audioStream = null;
+  recorder = null;
+  recording = false;
+  audioChunks = [];
+  controls();
+}
+
 async function alternarGrabacion() {
   if (recording && recorder) {
-    recorder.stop();
+    if (recorder.state !== "inactive") recorder.stop();
     return;
   }
+  if (busy) return;
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
     aviso.textContent = "Tu navegador no permite grabar audio aquí. Prueba desde el clip → Audio o abre en Chrome.";
     return;
   }
+  busy = true;
+  controls();
   try {
     audioStream = await navigator.mediaDevices.getUserMedia({audio: true});
     const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" :
@@ -391,25 +458,28 @@ async function alternarGrabacion() {
     recorder = mime ? new MediaRecorder(audioStream, {mimeType: mime}) : new MediaRecorder(audioStream);
     audioChunks = [];
     recorder.ondataavailable = ev => { if (ev.data?.size) audioChunks.push(ev.data); };
+    recorder.onerror = () => {
+      recorder.onstop = recorder.ondataavailable = null;
+      liberarMicrofono();
+      aviso.textContent = "Se interrumpió la grabación. Vuelve a grabar el audio.";
+    };
     recorder.onstop = () => {
-      recording = false;
-      audioStream?.getTracks().forEach(t => t.stop());
-      audioStream = null;
       const type = recorder.mimeType || "audio/webm";
       const ext = type.includes("mp4") ? ".m4a" : (type.includes("ogg") ? ".ogg" : ".webm");
       const blob = new Blob(audioChunks, {type});
-      audioChunks = [];
-      controls();
+      liberarMicrofono();
       if (blob.size > 0) enviarAudioArchivo(new File([blob], "nota-voz" + ext, {type}));
+      else aviso.textContent = "No se grabó audio. Vuelve a intentarlo.";
     };
     recorder.start();
+    busy = false;
     recording = true;
     aviso.textContent = "Grabando audio… toca el botón rojo para enviar.";
     controls();
   } catch {
     aviso.textContent = "No se pudo acceder al micrófono. Revisa el permiso o abre en Chrome (⋮ → Abrir en Chrome).";
-    recording = false;
-    controls();
+    busy = false;
+    liberarMicrofono();
   }
 }
 
@@ -417,8 +487,11 @@ document.querySelector("form").onsubmit = event => {
   event.preventDefault();
   if ($("enviar").disabled || busy || recording || !campo.value.trim()) return;
   if (!menuAdj.hidden) toggleMenu(false);
-  pending = {request_id: crypto.randomUUID(), text: campo.value};
-  sessionStorage.setItem(storageKey(), JSON.stringify(pending));
+  if ([...campo.value].length > 20000 || campo.value.includes("\0")) {
+    aviso.textContent = "Divide el mensaje en partes de hasta 20.000 caracteres sin caracteres nulos.";
+    return;
+  }
+  prepararEnvio(campo.value);
   avanzar();
 };
 

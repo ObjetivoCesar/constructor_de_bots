@@ -596,3 +596,15 @@ César replantea las diez rutas tentativas para separar el trabajo de cada área
 - Sesión 39 · Una oportunidad por nicho y criterios de decisión breves. Separar interés de compra de exploración. Diferenciar entrega repetida del mismo contacto, conversación legítima y coste acumulado de mensajes e IA.
 
 - EVO-080 · Sesión 40. La prioridad de nichos para captar asociados sale de las afinidades hipotéticas de Astra Comercial (22–23 dic) y del piloto de Loja, no de conversión medida. Cada bloque separa el hábito de quien guarda el contacto de la oportunidad de asociado y admite que un mismo local sea cliente y asociado. El cashback se mantiene como concepto nuevo: solo se citan las FAQ 070–075, 079–080 y 084; comisiones de vendedor (086–096) y compra anticipada (101–105) no se fusionan con él. Las condiciones nuevas de Astra quedan como dudas para César y el reparto de Loja sigue pendiente de campo.
+
+- Sesión 42 · El sector deja de ser una selección fija. Las FAQ recuperadas y la acción orientan la guía. Se distingue la ficha persistida del pedido del laboratorio y de la solicitud enviada al servicio de Abel. Se corrigió la lectura de empresa para el pago.
+
+- 2026-12-30 · Sesión 43 · Reconocer la intención de retomar no programa una acción. Distinguir tarea interna, aviso y entrega. Verificar por separado las rutas pública y de laboratorio, que aplican diferentes controles de pago.
+
+- 2026-12-30 · Sesión 43 · Separar conservación del hilo, credencial web temporal y ventana de WhatsApp. Generar el pase al vencimiento y conservar la atribución original.
+
+- Sesión 43 · Calendario voluntario en lugar de enviar recordatorios por WhatsApp. Agenda interna separada. Descargar un evento no confirma importación ni permiso de contacto. Verificar identidad al volver.
+- EVO-081 · Sesión 44 · La pregunta de Jev 04 presupone una gestión previa. Probar también la primera solicitud y contrastar el mismo «sí» con y sin oferta mostrada para evaluar la interpretación sin inyectar el destino.
+- EVO-082 · Sesión 44 · Un «sí» puede omitir el plazo. Recuperarlo de la propuesta anterior comprobada en el mismo hilo y cotejar la pregunta mostrada evita depender de que el modelo repita el dato. Verificado con modelos simulados.
+- EVO-083 · Sesión 45 · Separar el cierre del turno de la confirmación explícita posterior. En el ensayo se guardan tarea y evento juntos. El enlace del calendario identifica la revisión y se revoca al cambiarla.
+- EVO-084 · Sesión 45 · Una IA que reconstruye frases largas puede eliminar un tramo. Señalar el mensaje existente permite recuperar el texto original. En compatibilidad con citas recortadas, solo recuperar contexto inequívoco de la respuesta mostrada. Probar con omisiones sintéticas y verificar también el rechazo.

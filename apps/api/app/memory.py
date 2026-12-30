@@ -40,6 +40,32 @@ def validate(scope, t, intent, payload, witness=None):
     book().validate("write_request", seal_write_request(encode(data)))
 
 
+LIBRARY = "UNICA"
+
+
+def commercial_library():
+    """Única fuente de orientación. Los hechos del producto siguen en la FAQ."""
+    path = get_settings().knowledge_file.with_name("biblioteca-comercial.json")
+    data = json.loads(path.read_text("utf8"))
+    require(data["version"] == LIBRARY and data["producto"] == "ActivaQR — Contacto Digital",
+            "Biblioteca comercial incompatible")
+    return data
+
+
+def commercial_guidance(data, sources, action):
+    # Solo se recuperan temas vinculados a fragmentos públicos efectivamente disponibles.
+    ids = {s["faq_id"] for s in sources if s.get("fragmento")}
+    topics = [t for t in data["temas"] if ids.intersection(t["faq"])]
+    if action in ("esperar", "avanzar"):
+        topics = []
+    selected = {t["id"] for t in topics}
+    # Nunca reenviar transcripciones ni metadatos de personas.
+    examples = [e["aprendizaje_anonimizado"] for e in data["experiencias"]
+                if e.get("estado") == "validada" and selected.intersection(e["temas"])]
+    return dict(version=LIBRARY, temas=topics, criterios=data["criterios"],
+                experiencias=examples[:1], orientacion=data["orientacion"])
+
+
 def bind(scope):
     return scope.company_id, scope.product_id
 
@@ -143,6 +169,18 @@ def tags(db,cid):
         (cid,)).fetchall()
 
 
+def previous_offer(t):
+    """Solo la propuesta del turno cerrado anterior de este hilo, nunca etiquetas."""
+    with jev.tx() as (db, _):
+        row = db.execute("""SELECT e.detail FROM turn_evidence e
+            JOIN conversation_turn t ON t.id=e.turn_id
+            WHERE t.id=%s AND t.conversation_id=%s AND t.state='closed'
+            AND e.stage='razonador' AND e.status='succeeded'
+            ORDER BY e.seq DESC LIMIT 1""", (t["previous_id"], t["conversation_id"])).fetchone()
+    items = row["detail"]["producido"]["salida"].get("seguimientos", []) if row else []
+    return items[0] if len(items)==1 and items[0]["intencion"]=="ofrecer" else None
+
+
 def previous(t):
     with jev.tx() as (db,_):
         cid = t["conversation_id"]
@@ -151,7 +189,8 @@ def previous(t):
             row = db.execute("""SELECT c.report,m.id,m.raw_text FROM conversation_context c
                 JOIN conversation_turn t ON t.id=c.turn_id AND t.state='closed'
                 JOIN conversation_message m ON m.turn_id=t.id AND m.role='assistant'
-                JOIN message_display d ON d.message_id=m.id WHERE t.id=%s""",(t["previous_id"],)).fetchone()
+                JOIN message_display d ON d.message_id=m.id AND d.turn_id=t.id
+                WHERE t.id=%s AND t.conversation_id=%s""",(t["previous_id"],cid)).fetchone()
             require(row,"Falta el cierre anterior")
             report = Report(**row["report"])
             require(report.version==t["ordinal"]-1 and report.ultima_respuesta.id==row["id"]

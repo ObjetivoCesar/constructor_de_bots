@@ -22,6 +22,7 @@ Al iniciar cada sesión, o cuando la conversación haya perdido contexto:
 7. Lee `orquestador-bot/references/productos.md`, `orquestador-bot/references/decisiones.md` y `orquestador-bot/references/pendientes.md`.
 8. Consulta `orquestador-bot/references/glosario.md` (cuándo llamarlo: al redactar propuestas, contratos, prompts, auditorías o explicar términos a César; para qué: mantener **una sola definición en lenguaje claro** por concepto entre sesiones). Consulta también `orquestador-bot/references/arquitectura-local.md`, `orquestador-bot/references/mapa-observabilidad.md` y `orquestador-bot/references/pruebas-validacion.md` cuando la tarea los afecte.
 9. Revisa la skill y contrato del módulo que intervendrá.
+10. Seguimiento H6. Lee el plan y la sesión 45. César autorizó S1–S11 juntos solo en ensayo aislado. Falta validación personal. No confundas descarga con cita guardada.
 
 No afirmes que leíste un archivo que no pudiste abrir. Si falta un archivo, no es accesible o hay versiones contradictorias, detén la ejecución afectada, informa qué falta y solicita que se restaure o aclare. No sustituyas la documentación por recuerdos del chat.
 
@@ -161,12 +162,13 @@ Regla permanente: **cada vez que se cree un estándar, guía operativa o contrat
 
 | Documento | Qué es | Cuándo leerlo / actualizarlo |
 |---|---|---|
+| [Seguimiento web](../../../orquestador-bot/insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md) | Agenda, retorno y contratos locales apps/api/app/follow_contracts.py | Al retomar H6 |
 | `docs/standards/ESTANDAR-ORGANIZACION-PROYECTO.md` | Mapa oficial de carpetas y ubicaciones prohibidas (`ADR-017`) | Antes de crear cualquier carpeta o archivo nuevo |
 | `docs/operacion/ENTORNO-LOCAL.md` | Operación Docker local, roles (`all_admin`, `all_app`, `all_readonly`), migraciones `dbmate`, respaldos `pg_dump`, restauración y **atajos de DBeaver Community** para revisar tablas/diagrama ER | Al arrancar, reiniciar, migrar, respaldar, restaurar o **inspeccionar visualmente la BD local con César** |
 | `docs/operacion/PLAN-MUDANZA-VPS.md` | Lista viva de qué cambiar/proteger al pasar de local a VPS propio | Al cerrar cada hito (actualizar) y al preparar producción con Abel |
-| `docs/operacion/PREGUNTAS-ABEL-CONTACTO-DIGITAL.md` | 20 preguntas priorizadas para Abel sobre la integración real de Contacto Digital (vigencia/endpoint, esquema versionado, staging, precio/IVA/métodos, LOPDP, sistema de registro, upload, correo, credenciales); borrador sin enviar | Al preparar la integración con producción, al reunirse con Abel o al actualizar la guía de Contacto Digital; **nunca** pedir/enviar secretos por chat o repositorio |
+| `docs/operacion/PREGUNTAS-ABEL-CONTACTO-DIGITAL.md` | 20 preguntas para Abel sobre integración, borrador sin enviar | Antes de reuniones, integración o cambios de guía. Nunca pedir ni enviar secretos |
 | `docs/operacion/GUIA-PRUEBAS-PAYPHONE-ALL.md` | Guía de la prueba externa de PayPhone: contrato `payments/payphone/create` y `payments/status`, dominio compartido `https://activaqr.com` sin `www`, compuerta local de pruebas, límites de iframe y pendientes de despliegue/PayPal | Antes de configurar o ejecutar la prueba de PayPhone con Abel; **no** contiene secretos ni autoriza cobros/emisión |
-| `CHATBOT-CONTACTO-DIGITAL-TODO.md` | Guía interna de producción de Contacto Digital (dic-2026, plan `digital`): esquema de ficha, reglas de formato, precios de guía y endpoints reales/trampas (`orders/bot-create` canónico, legacy `chatbot-register`, `bridge/register-lead` apagado) | Solo como **referencia interna de esquema/formato** al diseñar 5.3 o la integración futura; **no** es conocimiento público del bot, no se mezcla con la FAQ autorizada y no se invoca desde el entorno local |
+| `CHATBOT-CONTACTO-DIGITAL-TODO.md` | Guía interna de producción, plan digital, diciembre 2026 | Solo referencia de esquema para 5.3 e integración futura. No mezclar con FAQ ni invocar desde local |
 | `ESTANDAR_CREACION_SKILLS_v7.0.md` | Referencia de estructura de skills (5 componentes, navegación, contratos JSON `additionalProperties: false`, límite de chars, árbitro 6 vectores) | Al diseñar o auditar skills de la fábrica ALL |
 | `.agents/skills/bibliotecario-datos/SKILL.md` | Puerta única de acceso a PostgreSQL (`v0.1.0`): 6 contratos JSON Schema 2020-12 (`oneOf` por intent, `trusted_scope` separado, `EMPTY` vs `ERROR`, testigo de corrección) + `GUIA-USO-Y-EJEMPLOS.md` | Antes de crear tablas, escribir endpoints en `apps/api/` o diseñar cómo un LLM pide/guarda datos |
 | `orquestador-bot/references/protocolo-delegacion.md` | Ficha mínima y controles de relevo | Antes de definir derivaciones, avisos o entregas a personas o flujos |

@@ -1,6 +1,5 @@
 """Motor integrado y adaptador de laboratorio. El cliente nunca aporta el historial."""
 import json
-import re
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from fastapi.encoders import jsonable_encoder as encode
 
-from app import jev, memory as m
+from app import follow_up, jev, memory as m, turn_recovery
 from app.checkout import Action, checkout
 from app.config import get_settings
 from app.knowledge import load_knowledge_catalog, source_reference
@@ -39,20 +38,22 @@ def prompt(name):
     return (jev.ROOT / f"prompt-{name}.md").read_text("utf8")
 
 
-def prior_excerpt(quote, prior):
+def prior_excerpt(quote, prior, repairs=None):
     """Recupera una cita continua del turno anterior, conservando su formato real."""
     if not quote:
         return ""
     require(prior and quote.strip(), "Referencia anterior sin respaldo")
     texts = [prior[key]["raw_text"] for key in ("ultimo_cliente", "ultima_respuesta")]
-    if any(quote in text for text in texts):
-        return quote
-    # El modelo puede aplanar una lista. No unir mensajes ni omitir palabras.
-    pattern = re.compile(r"\s+".join(re.escape(word) for word in quote.split()))
     for text in texts:
-        match = pattern.search(text)
+        match = turn_recovery.continuous(text,quote)
         if match:
-            return match.group()
+            return match
+    if repairs is not None:
+        restored = turn_recovery.restore_assistant(quote,prior)
+        if restored:
+            repairs.append(dict(codigo="ANTECEDENTE_DISCONTINUO",accion="recuperar_original",
+                                origen=prior["ultima_respuesta"]["id"],resultado="verificado"))
+            return restored
     raise ValueError("Referencia anterior sin respaldo")
 
 
@@ -82,19 +83,7 @@ def show_prompt(name: str):
 
 class LibraryChoice(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    share_with_deepseek: Literal["V1","V2"] | None = None
-
-
-def sector_library(version):
-    root = get_settings().knowledge_file.parent
-    if version == "V1":
-        source = root / "biblioteca-v1" / "sectores.json"
-        payload = json.loads(source.read_text("utf8"))
-        sector = next(s for s in payload["sectores"] if s["id"]=="S1")
-        return dict(sector,temas=[a for a in payload["temas"] if a["id"] in sector["temas"]])
-    if version == "V2":
-        return json.loads((root/"biblioteca-v2"/"salud.json").read_text("utf8"))
-    raise ValueError("Versión desconocida")
+    share_with_deepseek: Literal["UNICA"] = "UNICA"
 
 
 def check_provider():
@@ -107,10 +96,9 @@ def check_provider():
 
 @router.post("/new")
 def new(request: Request,response: Response, choice: LibraryChoice | None=None):
-    version = choice.share_with_deepseek if choice else None
-    if version:
-        check_provider()
-        sector_library(version)
+    version = m.LIBRARY
+    check_provider()
+    m.commercial_library()
     token = request.cookies.get(COOKIE)
     fresh = not token
     token = token or secrets.token_urlsafe(32)
@@ -202,6 +190,15 @@ def run_jev(body):
 
 
 class Pipeline:
+    def complete(self, *args, **kwargs):
+        return generate_completion(*args, **kwargs)
+
+    def classify(self, body):
+        return run_jev(body)
+
+    def provider_check(self):
+        check_provider()
+
     def __init__(self,t):
         self.t = t
         self.stage = "registro"
@@ -212,7 +209,7 @@ class Pipeline:
         with jev.tx() as (db,_):
             self.failed = {r["stage"]:r for r in db.execute("""SELECT DISTINCT ON (stage) stage,seq,detail
                 FROM turn_evidence WHERE turn_id=%s AND status='failed'
-                AND stage IN ('razonador','historiador') ORDER BY stage,seq DESC""",(t["id"],))}
+                AND stage IN ('razonador','historiador','comercial') ORDER BY stage,seq DESC""",(t["id"],))}
             self.done = {r["stage"]:r["detail"] for r in db.execute("""SELECT stage,detail FROM turn_evidence
                 WHERE turn_id=%s AND status IN ('succeeded','skipped') ORDER BY seq""",(t["id"],))}
 
@@ -225,12 +222,12 @@ class Pipeline:
         self.done[self.stage] = {"producido":result,"recuperado":read or {},"guardado":saved or {}}
         return result
 
-    def model(self,name,data,validator=None):
+    def model(self,name,data,validator=None,*,correction=None):
         if name in self.done:
             return self.done[name]["producido"]["salida"]
         # Revalidate only a completed answer with identical inputs, never a transport failure.
         original = self.failed.get(name)
-        if original and validator:
+        if original and validator and not correction:
             detail = original["detail"]
             result = detail["producido"]
             text = result.get("texto")
@@ -248,19 +245,38 @@ class Pipeline:
                                      revalidado=original["seq"],intentos=[]))
                     return out
         system = prompt(name)
+        if correction:
+            system += "\nCorrección única. El resultado anterior no pasó la validación de "+correction+". Genera de nuevo el JSON completo con las mismas fuentes. No inventes datos ni sustituyas evidencia por una paráfrasis."
         content = json.dumps(data,ensure_ascii=False,separators=(",",":"))
         self.begin(name,{"fuentes":list(data),"plantilla":name,"turno":self.t["id"],
                          "etapas_previas":list(self.done)},
                    {"instrucciones":system,"datos":data,"temperatura":0.1,"max_tokens":4096})
         require(len(content)<=180000,"Cobertura incompleta. Excede el límite local de 180000 caracteres. Original conservado.")
-        r = generate_completion(get_settings(),system_prompt=system,user_content=content,
+        r = self.complete(get_settings(),system_prompt=system,user_content=content,
                                 temperature=0.1,max_tokens=4096)
         self.raw = dict(modelo=r.model,proveedor=r.provider,texto=r.reply_text,
                         intentos=[dict(estado=a.status,error=a.error_code,ms=a.duration_ms) for a in r.attempts])
         require(r.reply_text and r.finish_reason not in ("length","MAX_TOKENS"),"Modelo sin respuesta completa")
         out = r.reply_text
         if validator:
-            out = validator(out.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip())
+            try:
+                out = validator(out.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip())
+            except ValueError as exc:
+                code = ("ANTECEDENTE_INVALIDO" if str(exc)=="Referencia anterior sin respaldo" else
+                        "CONTRATO_INVALIDO" if isinstance(exc,ValidationError) else "EVIDENCIA_INVALIDA")
+                self.raw["incidente"] = dict(codigo=code, etapa=name, resultado="bloqueado")
+                if correction or original or name not in ("razonador","historiador","comercial"):
+                    raise
+                self.raw["incidente"]["resultado"] = "corrección solicitada"
+                m.emit(self.t,name,"failed",self.available,self.actual,
+                       dict(self.raw,error=type(exc).__name__+" · "+code),began=self.start)
+                return self.model(name,data,validator,correction=code)
+        if name=="historiador" and "informe_previo" in data:
+            self.raw.setdefault("reparaciones",[]).append(dict(codigo="HISTORIAL_EXTENSO",
+                accion="informe_verificado_y_turno_actual",resultado="verificado",etapa=name))
+        if correction:
+            self.raw.setdefault("reparaciones",[]).append(dict(codigo=correction,accion="regenerar",
+                    resultado="verificado",etapa=name))
         self.finish(dict(self.raw,salida=out))
         return out
 
@@ -291,27 +307,45 @@ class Pipeline:
             body = dict(model="jev-latest",state=dict(state,contexto_comercial=jev.commercial_context()),questions=questions())
             self.begin("jev",{"origen":"Informe, ficha y etiquetas de PostgreSQL","modulos":list(body["questions"]),
                 "adaptador":"Texto íntegro sin los recortes del formulario de laboratorio"},body)
-            jev_result = self.finish(run_jev(body))
+            jev_result = self.finish(self.classify(body))
 
         def decision(raw):
             plan = Decision.model_validate_json(raw)
+            proposals = []
             for n in plan.necesidades:
                 require(n.cita.strip() and n.cita in t["raw_text"],"Cita actual inválida")
-                n.antecedente = prior_excerpt(n.antecedente, prior)
-            result = plan.model_dump()
+                if n.referencia:
+                    require(prior and not n.antecedente and not n.seguimiento
+                            and n.destino in ("comercial","directo","aclarar"),"Referencia anterior sin respaldo")
+                    n.antecedente = prior[n.referencia]["raw_text"]
+                elif not n.seguimiento or n.seguimiento.intencion != "aceptar":
+                    repairs = [] if not n.seguimiento and n.destino in ("comercial","directo","aclarar") else None
+                    n.antecedente = prior_excerpt(n.antecedente, prior, repairs)
+                    if repairs:
+                        self.raw.setdefault("reparaciones",[]).extend(repairs)
+                offer = m.previous_offer(t) if prior and n.seguimiento and n.seguimiento.intencion == "aceptar" else None
+                proposal = follow_up.verify(n, t, prior, offer)
+                if proposal:
+                    proposals.append(proposal)
+            result = plan.model_dump(exclude_none=True,exclude={"necesidades":{"__all__":{"seguimiento"}}})
+            result["seguimientos"] = proposals
+            if any(p["intencion"] in ("rechazar","ofrecer","aceptar","solicitar") for p in proposals):
+                result["accion"] = "esperar"
             signals = {}
             for item in plan.senales:
                 if item.cita.strip() and item.cita in t["raw_text"]:
                     signals.setdefault(item.tipo,item.model_dump())
             result["senales"] = list(signals.values())
-            if plan.accion=="avanzar" and not ({"preparacion","decision"} & signals.keys()):
+            if result["accion"]=="avanzar" and not ({"preparacion","decision"} & signals.keys()):
                 result["accion"]="ninguna"
             return result
 
-        plan = self.model("razonador",dict(state,jev=jev_result),decision)
+        library = m.commercial_library()
+        plan = self.model("razonador",dict(state,jev=jev_result,
+                          orientacion_comercial=library["orientacion"]),decision)
         needs = plan["necesidades"]
         drafts = [dict(n,estado_envio="Borrador local",mensaje=str(t["message_id"]),turno=str(t["id"]))
-                  for n in needs if n["destino"] not in ("comercial","directo","aclarar")]
+                  for n in needs if n["destino"] not in ("comercial","directo","aclarar","seguimiento")]
         if "derivacion" not in self.done:
             self.begin("derivacion",plan,{"destinos":[n["destino"] for n in needs]})
             self.finish({"borradores":drafts} if drafts else {"motivo":"Sin otros destinos"},
@@ -341,18 +375,17 @@ class Pipeline:
             self.finish({"motivo":"Sin petición comercial"},status="skipped")
         draft = dict(state,plan=plan,fuentes=sources,vacios=choice["vacios"],borradores=drafts)
         draft.update(redactor_times(state))
-        if t["library_version"]:
-            version = t["library_version"]
-            check_provider()
-            if "biblioteca" not in self.done:
-                self.begin("biblioteca",{"versiones":["V1","V2"]},{"version":version,"conversacion":t["conversation_id"]})
-                library = sector_library(version)
-                self.finish({"version":version,"sector":library["sector"],"destino":"Redactor Comercial"},
-                            read={"ficha_sectorial":library})
-            draft["biblioteca_sectorial"] = self.done["biblioteca"]["recuperado"]["ficha_sectorial"]
-            draft["uso_biblioteca"] = ("Solo orientación si el contexto corresponde al sector. No asumas profesión "
-                "ni sector. Usa únicamente fuentes autorizadas para datos de producto. No reproduzcas reglas internas.")
+        self.provider_check()
+        if self.done.get("biblioteca", {}).get("producido", {}).get("version") != m.LIBRARY:
+            self.begin("biblioteca",{"version":m.LIBRARY},
+                       {"accion":plan["accion"],"faq":[s["faq_id"] for s in sources]})
+            guide = m.commercial_guidance(library, sources, plan["accion"])
+            self.finish({"version":m.LIBRARY,"destino":"Redactor Comercial"},
+                        read={"guia_comercial":guide})
+        draft["biblioteca_comercial"] = self.done["biblioteca"]["recuperado"]["guia_comercial"]
         reply = self.model("redactor",draft)
+        proposals = plan.get("seguimientos", [])
+        reply = follow_up.response(proposals, len(needs) > len(proposals), reply)
         mid = uuid4()
         self.begin("generada",{"autor":"Alejandra"},{"texto":reply})
         with jev.tx() as (db,s):
@@ -412,7 +445,9 @@ class Pipeline:
                 require(all(tag.nombre.strip() for tag in summary.etiquetas),"Etiqueta sin nombre")
                 require(len({f.campo for f in summary.datos})==len(summary.datos),"Campo de ficha duplicado")
                 return summary.model_dump(mode="json")
-            out = self.model("historiador",dict(transcripcion=messages),check)
+            prior_report = self.done["memoria"]["recuperado"]["report"]
+            history = turn_recovery.history_input(messages,prior_report)
+            out = self.model("historiador",history,check)
             self.begin("guardar",{"turno":t["id"]},out)
             saved = m.save(t,Summary(**out),messages)
             self.finish({"version":t["ordinal"]},saved)

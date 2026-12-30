@@ -112,6 +112,8 @@ Nota de alcance: **OCR/imágenes queda fuera de 4.1** y se evaluará en un micro
 
 ## Hito 5 — Conocimiento y razonamiento de Contacto Digital
 
+**Sesión 42 · Biblioteca comercial única.** Implementada y comprobada en aislamiento con respuestas simuladas. Guardado y relectura en PostgreSQL temporal verificados. Pendiente validación funcional de César. Hito abierto.
+
 ### 5.6.1-H01 · Información disponible al comenzar un turno
 
 Antecedente de sesión 22, sustituido para la entrega integrada por el acuerdo de sesión 24.
@@ -257,6 +259,10 @@ El ejemplo en español es una propuesta de revisión. El evaluador provisional t
 | 8 | Separar el procedimiento reutilizable de clasificación de las descripciones particulares de ActivaQR. Registrar también los errores y límites. |
 
 ## Hito 6 — Historiador, CRM y seguimiento básico
+
+**Sesión 45 · Estado vigente.** Ensayo aislado S1–S11 autorizado en bloque. Validación personal pendiente. [Resultados y simulaciones](../historial-sesiones/SESION-2026-12-30-45.md). Los estados anteriores se conservan como historial.
+
+**Sesión 43 · Seguimiento web en diseño.** [Plan de seguimiento web](../insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md). S1 pendiente, intención y evidencia. Calendario personal y agenda interna separados. Sin tareas ejecutables ni cierre de hitos.
 
 Retomar el diseño de 5.6.1-H01 y su estado de validación. Comprobar la persistencia y la recuperación reales en este hito.
 

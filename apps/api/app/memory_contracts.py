@@ -79,13 +79,24 @@ class Context(Closed):
         return self
 
 
+class FollowUp(Closed):
+    intencion: Literal["ofrecer", "solicitar", "aceptar", "rechazar", "aclarar",
+                       "retomar", "reprogramar", "cancelar"]
+    modalidad: Literal["personal", "humana", "por aclarar", "no aplica"]
+    plazo: str = Field(default="", max_length=120)
+    faltantes: list[Literal["asunto", "modalidad", "día", "hora", "antecedente",
+                            "confirmación", "plazo"]] = Field(default_factory=list)
+
+
 class Need(Closed):
     destino: Literal["comercial","directo","aclarar","soporte","administracion","seguimiento","oportunidad","humano"]
     tarea: str = Field(min_length=1)
     cita: str = Field(min_length=1)
     antecedente: str
+    referencia: Literal["ultimo_cliente", "ultima_respuesta"] | None = None
     paso: str = Field(min_length=1)
     estado: str = Field(min_length=1)
+    seguimiento: FollowUp | None = None
 
 
 class SalesSignal(Closed):

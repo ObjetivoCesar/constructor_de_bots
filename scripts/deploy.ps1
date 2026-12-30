@@ -207,11 +207,8 @@ test "$HTTP_LEGACY" -eq 307
 HTTP_HANDOFF="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${API_PORT}/h/smoke-invalid-token")"
 echo "HANDOFF_INVALID_HTTP=$HTTP_HANDOFF"
 test "$HTTP_HANDOFF" -eq 303
-echo "--- Knowledge & bibliotecas ---"
-docker exec constructor_bots_api ls -1 /app/knowledge </dev/null | head -n 10
-docker exec constructor_bots_api ls -1 /app/knowledge/biblioteca-v1 </dev/null
-docker exec constructor_bots_api ls -1 /app/knowledge/biblioteca-v2 </dev/null
-docker exec constructor_bots_api python -c "from app import public_chat; print('CHAT_LIBRARY_VERSION=', public_chat.LIBRARY)" </dev/null
+echo "--- Biblioteca comercial ---"
+docker exec constructor_bots_api python -c "from app import memory; print('Biblioteca:', memory.commercial_library()['version'])" </dev/null
 echo "--- Puertos del stack (solo 127.0.0.1:${API_PORT}, sin 5432 ni Adminer) ---"
 docker compose -f "__COMPOSE_FILE__" --env-file .env.vps ps </dev/null
 echo "--- Prueba RLS (0 filas sin app.company_id) ---"

@@ -27,3 +27,4 @@ Este documento fija **una sola definición en lenguaje claro** para cada términ
 | **LLM** | Modelo de lenguaje que redacta/interpreta texto. En ALL se llama desde el backend; nunca recibe las claves ni decide por sí solo qué datos puede consultar. |
 | **STT (transcripción de voz)** | Servicio que convierte un audio en texto. En 4.1 lo hace Groq Whisper en memoria; el audio y la transcripción no se guardan todavía (Hito 6). |
 | **Cascada de claves/proveedor** | Lista ordenada de credenciales o servicios autorizados que se prueban cuando el anterior falla por cuota o límite. Cada intento queda visible en la traza con un alias; nunca se registra la clave ni se oculta el fallo. |
+- **Recuperación de una cita** · El servidor localiza y recupera las palabras originales de una respuesta presentada al cliente. La reparación se registra y no concede permisos.

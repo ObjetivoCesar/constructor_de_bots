@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seguimiento · ActivaQR</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1140px;color:#183d39;background:#f3f6f3;font:16px/1.5 system-ui;padding:24px}
+header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}header b{font-size:22px;letter-spacing:-1px}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.5px;margin:20px 0 4px;line-height:1.15}
+h2{font-size:19px;margin:0 0 12px}p{margin:8px 0;white-space:pre-wrap}small,label{color:#48625d;font-size:14px}small{display:block}
+button,input,select{max-width:100%;border:1px solid #bfd1c9;border-radius:10px;background:white;padding:10px 13px;color:inherit;font:inherit}
+button,summary,select{cursor:pointer}button:hover,button:focus-visible{border-color:#04735e;background:#edf9f5}
+button.main,nav button.active{background:#006451;color:white;border-color:#006451}button.main:hover{background:#084c42}
+button:disabled{opacity:.55}nav{margin:20px 0}nav button{flex:auto}section,.card{padding:20px;border:1px solid #d9e4df;background:white;border-radius:18px;min-width:0;overflow-wrap:anywhere}
+.card{padding:15px;margin:12px 0;border-radius:12px;background:#f6f9f7}main{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+[hidden]{display:none!important}#chat{max-height:360px;overflow:auto;margin:12px 0}#chat p{width:fit-content;max-width:92%;padding:12px 16px;background:#eff2ef;border-radius:15px}
+#chat .user{margin-left:auto;background:#d4f1e5}select,input{width:100%;margin:5px 0 10px}#cases{flex:1;min-width:200px;margin:0}
+#notice{position:sticky;top:6px;z-index:2;color:#72430d;background:#fff2d6;border-radius:12px;padding:12px;margin-bottom:12px}#notice:empty{display:none}
+summary{font-weight:600}details{margin-top:14px}code{overflow-wrap:anywhere}footer{padding:18px 0;color:#536c67;font-size:14px}
+@media(max-width:760px){body{padding:14px}main{grid-template-columns:1fr}section{padding:15px}nav{gap:5px}nav button{padding:10px 6px;font-size:14px}}
+</style>
+<header><b>ActivaQR <small>Contacto Digital</small></b><button id="new">＋ Nuevo hilo</button></header>
+<h1>Seguimiento</h1><small>Ensayo privado · Datos ficticios · Jev y respuestas de IA simulados. Sin llamadas ni envíos.</small>
+<nav><button class="active" data-tab="talk">Conversación</button><button data-tab="agenda">Agenda simulada</button><button data-tab="log">Inspector</button></nav>
+<div id="notice" role="status"></div>
+<section id="return" hidden><h2>Retomar la conversación</h2><p>Usa el navegador original o introduce el código de ensayo del Inspector.</p>
+<input id="code" autocomplete="off" placeholder="Código para otro navegador"><button id="verify" class="main">Verificar y volver</button></section>
+<main id="talk" hidden><section><h2>Alejandra</h2><select aria-label="Hilo" id="threads"></select>
+<div id="chat" aria-live="polite"></div><label for="cases">Elige un mensaje de prueba</label>
+<div class="row"><select id="cases"></select><button class="main" id="send">Enviar</button></div>
+<div class="row" id="answers"></div><div id="intent"></div>
+<details><summary>Probar una cita recortada</summary>
+<p>Se crearán dos turnos ficticios en un hilo nuevo. El Razonador simulado omitirá una frase de Alejandra. El Inspector mostrará si el servidor pudo recuperarla.</p>
+<button id="repro">Reproducir el incidente</button></details></section>
+<section><h2>Mis gestiones</h2><div id="proposal"></div><div id="tasks"></div></section></main>
+<section id="agenda" hidden><h2>Agenda interna simulada</h2><small>Solo gestiones humanas de tus hilos de prueba. El servidor revisa vencimientos cada 10 segundos.</small><div id="entries"></div></section>
+<section id="log" hidden><h2>Inspector del hilo</h2><div id="evidence"></div></section>
+<footer>Los datos duran mientras se mantenga la base temporal. Las copias importadas a tu calendario se administran desde tu dispositivo.</footer>
+<script>
+const $=id=>document.getElementById(id);
+let cid=localStorage.h6, state, busy=false, cursor=0, agenda=new Map(), tab="talk";
+const reference=new URLSearchParams(location.hash.slice(1)).get("volver");
+const uuid=()=>{const a=crypto.getRandomValues(new Uint8Array(16));a[6]=64|(a[6]&15);a[8]=128|(a[8]&63);return [...a].map((b,i)=>([4,6,8,10].includes(i)?"-":"")+b.toString(16).padStart(2,"0")).join("")};
+function add(p,t,v,c){const e=document.createElement(t);if(v!=null)e.textContent=v;if(c)e.className=c;p.append(e);return e}
+function btn(p,v,fn,c){const b=add(p,"button",v,c);b.onclick=()=>work(fn);return b}
+function option(p,v,k){add(p,"option",v).value=k}
+function date(d,z="America/Bogota"){return new Date(d).toLocaleString("es-CO",{timeZone:z,dateStyle:"medium",timeStyle:"medium"})}
+async function api(path,body){
+ const r=await fetch(path,body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(!r.ok){const err=await r.json().catch(()=>({}));throw Error(typeof err.detail==="string"?err.detail:"No se completó la operación. Revisa la fecha o vuelve a abrir el hilo.")}
+ return path.startsWith("/calendar/")||path==="/demo-contact"?r.blob():r.json()
+}
+async function work(fn){
+ if(busy)return;busy=true;$("notice").textContent="Procesando…";
+ try{await fn();$("notice").textContent=""}catch(e){$("notice").textContent=e.message}finally{busy=false}
+}
+function view(id){tab=id;for(const b of document.querySelectorAll("nav button")){b.classList.toggle("active",b.dataset.tab===id);$(b.dataset.tab).hidden=b.dataset.tab!==id}}
+async function openThread(id){cid=localStorage.h6=id;$("return").hidden=true;view("talk");await load()}
+async function fresh(){await openThread((await api("/new",{})).id)}
+$("new").onclick=()=>work(fresh);
+$("repro").onclick=()=>work(async()=>{await fresh();await send("pregunta");await send("recorte");view("log")});
+$("threads").onchange=e=>work(()=>openThread(e.target.value));
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>work(async()=>{if(!state)return;view(b.dataset.tab);if(tab==="agenda")await sync();if(tab==="log")await load()});
+$("verify").onclick=()=>work(async()=>{
+ const pass=await api("/return",{reference,code:$("code").value.trim()});
+ const result=await api("/redeem",pass);history.replaceState(null,"","/");await openThread(result.id)
+});
+async function send(key){
+ await api("/thread/"+cid+"/message",{case:key,request:uuid()});await load();
+}
+$("send").onclick=()=>work(()=>send($("cases").value));
+async function load(retried=false){
+ state=await api("/thread/"+cid);
+ const {messages,last,items,threads,cases,tasks}=state;
+ const chat=$("chat");chat.replaceChildren();
+ if(!messages.length)add(chat,"p","Prueba «Estoy ocupado, seguimos en dos minutos». Después elige Sí para revisar el horario.");
+ for(const m of messages)add(chat,"p",m.raw_text,m.role);chat.scrollTop=chat.scrollHeight;
+ $("threads").replaceChildren();for(const t of threads)option($("threads"),"Hilo "+t.id.slice(0,6)+" · "+date(t.created_at),t.id);$("threads").value=cid;
+ if(!$("cases").length)for(const [k,v] of Object.entries(cases))option($("cases"),v,k);
+ if(last&&last.state!=="closed"){
+   if(last.state==="processing"){
+     if(retried)throw Error("Turno pendiente. Reabre el hilo para reintentar.");
+     await api("/thread/"+cid+"/resume/"+last.id,{});return load(true)
+   }
+   const m=messages.at(-1);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   await api("/thread/"+cid+"/shown/"+last.id,{message_id:m.id,text:m.raw_text});return load()
+ }
+ const p=items[0];$("answers").replaceChildren();$("intent").replaceChildren();$("proposal").replaceChildren();
+ if(messages.at(-2)?.raw_text===cases.contacto){
+  btn($("answers"),"Descargar ficha ficticia (.vcf)",async()=>{
+   const url=URL.createObjectURL(await api("/demo-contact",{})),a=document.createElement("a");
+   a.href=url;a.download="Ensayo.vcf";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  })
+ }
+ if(p){
+   add($("intent"),"small","Interpretación · "+p.intencion+" · "+p.modalidad+" · "+(p.plazo||"sin plazo"));
+   if(p.intencion==="ofrecer")btn($("answers"),"Sí, revisar horario",()=>send("aceptar"),"main");
+   if(["solicitar","aceptar"].includes(p.intencion)&&!tasks.some(t=>t.turn_id===last.id))proposal(p,last.id)
+ }
+ $("tasks").replaceChildren();for(const t of tasks)card($("tasks"),t,false);
+ if(!tasks.length&&!$("proposal").children.length)add($("tasks"),"p","Aún no hay gestiones confirmadas en este hilo.");
+ const ev=$("evidence");ev.replaceChildren();add(ev,"small","Hilo "+cid);
+ for(const e of state.incidents){
+  const box=add(ev,"div",null,"card");add(box,"strong","Turno "+e.ordinal+" · "+e.stage+" · evento "+e.seq);
+  if(e.status==="failed")add(box,"p",e.incident?e.incident.codigo+" · "+e.incident.resultado:"Fallo registrado");
+  for(const r of e.repairs||[]){
+   add(box,"p",r.codigo==="ANTECEDENTE_DISCONTINUO"?"Cita recortada. Se recuperó el original sin repetir la llamada al modelo.":r.codigo==="HISTORIAL_EXTENSO"?"Se usó el informe verificado junto al turno reciente.":"Se volvió a generar y validar la salida.");
+   add(box,"small",r.codigo+" · "+r.resultado);
+   const source=messages.find(m=>m.id===r.origen);
+   if(source)add(box,"p","Fuente comprobada · «"+source.raw_text+"»");
+  }
+ }
+ const d=add(ev,"details");add(d,"summary","Código de ensayo para otro navegador");add(d,"code",state.code);add(d,"small","Solo para este ensayo. No lo incluyas en el calendario ni lo compartas.");
+ for(const i of items){
+  const box=add(ev,"div",null,"card");add(box,"strong",i.intencion+" · "+i.modalidad);add(box,"p","«"+i.cita+"»");
+  add(box,"small","Mensaje "+i.mensaje);if(i.antecedente)add(box,"p","Antecedente · "+i.antecedente);
+  add(box,"p","Plazo · "+(i.plazo||"sin indicar")+"\nFalta · "+(i.faltantes.join(", ")||"nada para interpretar"));
+ }
+ for(const e of state.history){const box=add(ev,"div",null,"card");add(box,"strong",e.kind+" · v"+e.revision);add(box,"small",date(e.created_at)+" · "+e.actor+" · "+e.task_id.slice(0,8));if(e.witness)add(box,"p",e.witness.reason+"\n"+e.witness.previous+" → "+e.witness.next)}
+}
+function select(p,title,values){const label=add(p,"label",title),s=add(label,"select");for(const v of values)option(s,v,v);return s}
+function proposal(p,turn){
+ const box=add($("proposal"),"div",null,"card");add(box,"h2","Revisar antes de guardar");
+ const mode=select(box,"Modalidad",p.modalidad==="por aclarar"?["Selecciona","personal","humana"]:[p.modalidad]);
+ const subject=select(box,"Asunto",["consulta","demostración","registro"]);
+ const zone=select(box,"Zona horaria",["America/Bogota","America/Guayaquil","UTC"]);
+ const local=add(add(box,"label","Otra fecha y hora (opcional)"),"input");local.type="datetime-local";
+ const result=add(box,"div");box.oninput=()=>result.replaceChildren();
+ btn(box,"Calcular fecha",async()=>{
+  result.replaceChildren();if(mode.value==="Selecciona")throw Error("Elige calendario personal o gestión humana.");
+  const data={turn,zone:zone.value,local:local.value||null};
+  const {due}=await api("/thread/"+cid+"/preview",data);
+  const body={...data,due,mode:mode.value,subject:subject.value,request:uuid()};
+  add(result,"p",date(due,data.zone)+" · "+data.zone);add(result,"small",body.mode==="personal"?"Podrás descargar el archivo después de confirmar.":"Se creará una gestión interna de ensayo. No se hará ninguna llamada.");
+  btn(result,"Confirmar "+body.mode,async()=>{await api("/thread/"+cid+"/confirm",body);await load()},"main")
+ },"main")
+}
+function card(parent,t,internal){
+ const box=add(parent,"div",null,"card"),human=t.mode==="humana"||internal;
+ const past=new Date(t.due)<=new Date(),active=["programada","en curso"].includes(t.state);
+ add(box,"strong",(human?"Equipo":"Calendario personal")+" · "+t.subject);
+ add(box,"p",date(t.due,t.zone)+"\n"+t.zone);
+ add(box,"small",t.state+" · v"+t.revision+" · "+t.id.slice(0,8)+(active&&past?(human?" · Vencida":" · Fecha pasada"):""));
+ if(t.notified&&t.state==="programada")add(box,"strong","Aviso interno registrado");
+ if(!active)return;
+ if(human&&!internal){btn(box,"Abrir agenda",async()=>{view("agenda");await sync()});return}
+ if(!human&&!past){
+  if(new Date(t.due)-Date.now()<180000)add(box,"small","Queda poco tiempo para importar el evento.");
+  btn(box,"Añadir a mi calendario",async()=>{
+   const blob=await api("/calendar/"+t.id+"/"+t.revision,{}),url=URL.createObjectURL(blob);
+   const a=document.createElement("a");a.href=url;a.download="ActivaQR.ics";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   add(box,"small","Archivo solicitado. Ábrelo en tu calendario y elige si deseas recibir avisos.")
+  },"main")
+ }
+ if(!human){const a=add(box,"a","Probar regreso al hilo");a.href="/#volver="+t.reference;a.target="_blank";a.style.display="block"}
+ const d=add(box,"details");add(d,"summary","Gestionar");
+ const local=add(add(d,"label","Nueva fecha en "+t.zone),"input");local.type="datetime-local";
+ const reason=add(add(d,"label","Motivo del cambio"),"input");reason.placeholder="Escribe al menos 10 caracteres";
+ for(const action of ["reprogramar","cancelar",...(human?["iniciar","realizar"]:[])]){
+  if(action==="iniciar"&&t.state==="en curso")continue;
+  btn(d,action,async()=>{
+   if(reason.value.replace(/\s/g,"").length<10)throw Error("Indica el motivo con al menos 10 caracteres sin contar espacios.");
+   if(action==="reprogramar"&&!local.value)throw Error("Elige una fecha nueva.");
+   if(!confirm("¿Confirmas "+action+" esta gestión?"))return;
+   await api("/edit/"+(human?"agenda":"cliente")+"/"+t.id,{request:uuid(),revision:t.revision,action,reason:reason.value,local:action==="reprogramar"?local.value:null});
+   await load();if(internal)await sync()
+  })
+ }
+}
+async function sync(){
+ let page,changed=false;
+ do{
+  page=await api("/agenda?after="+cursor);
+  for(const e of page.changes){const old=agenda.get(e.id);e.notified=e.revision===e.event_revision&&e.kind==="aviso interno"||old?.revision===e.revision&&old.notified;agenda.set(e.id,e);changed=true}
+  cursor=page.cursor
+ }while(page.changes.length===40);
+ if(!changed&&$("entries").children.length)return;
+ $("entries").replaceChildren();if(!agenda.size)add($("entries"),"p","No hay solicitudes para el equipo.");
+ for(const t of [...agenda.values()].sort((a,b)=>a.due.localeCompare(b.due)))card($("entries"),t,true)
+}
+setInterval(()=>{if(tab==="agenda"&&!busy&&!document.querySelector("#entries details[open]"))work(sync)},10000);
+if(reference){$("return").hidden=false}else work(async()=>{if(!cid)return fresh();try{await openThread(cid)}catch(e){if(!state)return fresh();throw e}});
+</script></html>

@@ -60,7 +60,6 @@ function controls(){
   $("#send").disabled=busy||!data||!!unfinished||!!pending;
   $("textarea").disabled=$("#send").disabled;
   $("#fresh").disabled=$("#conversations").disabled=busy;
-  document.querySelectorAll("[data-lib]").forEach(b=>b.disabled=busy);
 }
 function explain(panel,e) {
   const d=e.detail,r=d.producido,out=r.salida,read=d.recuperado;
@@ -76,10 +75,13 @@ function explain(panel,e) {
   for(const item of r.omitidos||[])card("Sin repetir · "+item.tipo,item.motivo,item.cita);
   if(e.stage==="registro")card("Original conservado","Releído desde conversation_message · "+read.PostgreSQL.id.slice(0,8)+" · El envío solo admite texto e identificador de reintento.",r.texto);
   if(e.stage==="biblioteca"){
-    const f=read.ficha_sectorial;
-    card("Biblioteca "+r.version,r.sector+" · Seleccionada para el Redactor Comercial");
+    const f=read.guia_comercial??read.ficha_sectorial;
+    card("Biblioteca "+r.version,(r.sector??"Contacto Digital")+" · Orientación para el Redactor Comercial");
     const sent=data.events.find(x=>x.turn_id===selected&&x.stage==="redactor"&&x.status==="succeeded");
-    const same=sent&&JSON.stringify(sent.detail.recibido.datos.biblioteca_sectorial)===JSON.stringify(f);
+    const input=sent?.detail.recibido.datos;
+    const same=input&&JSON.stringify(input.biblioteca_comercial??input.biblioteca_sectorial)===JSON.stringify(f);
+    for(const text of f.orientacion??[])card("Criterio general",text);
+    for(const text of f.experiencias??[])card("Aprendizaje validado",text);
     el(panel,"small",same?"El Redactor recibió esta ficha y devolvió su respuesta.":"Pendiente de comprobar la entrada del Redactor.");
     if(f.temas)for(const t of f.temas)card(t.tema,t.cuando);
     if(f.oportunidades)for(const t of f.oportunidades)card(t.tema,t.pregunta);
@@ -136,6 +138,25 @@ function explain(panel,e) {
   }
 }
 function tracking(panel,turn,events){
+  for(const e of events){
+    const result=e.detail.producido;
+    if(result.incidente)el(panel,"p",names[e.stage]+" · "+result.incidente.codigo+" · "+result.incidente.resultado);
+    for(const r of result.reparaciones??[])el(panel,"p",names[e.stage]+" · "+r.codigo+" · "+r.accion+" · "+r.resultado);
+  }
+  const plan=events.findLast(e=>e.stage==="razonador"&&e.status==="succeeded")?.detail.producido.salida;
+  if(plan?.seguimientos){
+    el(panel,"h3","Intención de seguimiento · S1");
+    if(!plan.seguimientos.length)el(panel,"p","Sin propuesta de seguimiento en este turno.");
+    for(const item of plan.seguimientos){
+      el(panel,"strong",item.intencion.toUpperCase()+" · "+item.modalidad);
+      el(panel,"p","Cliente · «"+item.cita+"»");
+      if(item.antecedente)el(panel,"p","Antecedente · "+item.antecedente);
+      if(item.oferta_id)el(panel,"small","Oferta mostrada y vinculada · "+item.oferta_id);
+      el(panel,"p","Plazo literal · "+(item.plazo||"Sin indicar"));
+      el(panel,"p","Falta · "+(item.faltantes.join(", ")||"Nada para interpretar este turno"));
+    }
+    el(panel,"small","Solo interpretación. Sin tarea, envío ni fecha calculada.");
+  }
   const check=events.findLast(e=>e.stage==="relectura");
   const report=check?.status==="succeeded"&&check.detail.recuperado.conversation_context;
   if(!report){
@@ -269,10 +290,8 @@ function visibleReply(group){
   return Array.from(group.childNodes,n=>n.nodeType===3?n.textContent:n.querySelector("span").textContent).join("");
 }
 function render(){
-  const version=data.library_version;
-  $("#mode").textContent=version||"Original";
-  document.querySelectorAll("[data-lib]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lib===version)));
-  $("#fresh").textContent=version?"+ Nuevo chat "+version:"＋ Nueva conversación";
+  $("#mode").textContent="Comercial";
+  $("#fresh").textContent="＋ Nueva conversación";
   const last=data.turns.at(-1);
   if(publicView && follow)selected=last?.id;
   selected??=last?.id;
@@ -314,7 +333,7 @@ function render(){
   for(const e of new Map(events.map(e=>[e.stage,e])).values()){
     const b=el(steps,"button",null,"step "+e.status+(stage===e.stage?" active":""));
     el(b,"i",labels[e.status][0]);
-    const row=el(b,"div",names[e.stage]+(e.stage==="biblioteca"?" "+version:""));el(row,"small",labels[e.status][1]+(e.duration_ms?" · "+(e.duration_ms/1000).toFixed(2)+" s":""));
+    const row=el(b,"div",names[e.stage]+(e.stage==="biblioteca"?" "+(e.detail.producido.version??""):""));el(row,"small",labels[e.status][1]+(e.duration_ms?" · "+(e.duration_ms/1000).toFixed(2)+" s":""));
     b.onclick=()=>choose(selected,e.stage);
   }
   if(follow)steps.scrollTop=steps.scrollHeight;
@@ -348,7 +367,7 @@ async function openConversation(id){
   if(data?.turns.length&&data.turns.at(-1).state!=="closed")notice("Turno pendiente. Revisa el mapa y retoma el registro.");
   else notice("Memoria local · PostgreSQL · "+id.slice(0,8));
 }
-async function init(fresh=false,version=null){
+async function init(fresh=false){
   if(publicView){
     cid="actual";
     await refresh();
@@ -356,14 +375,14 @@ async function init(fresh=false,version=null){
     return;
   }
   let list=await api("/list");
-  let target=version&&list.find(c=>c.library_version===version);
-  if(fresh||!list.length||(version&&!target)){
-    target=await api("/new",version?{share_with_deepseek:version}:{});
-    if(version&&target.library_version!==version)throw Error("La API no confirmó la biblioteca elegida.");
+  let target;
+  if(fresh||!list.length){
+    target=await api("/new",{share_with_deepseek:"UNICA"});
+    if(target.library_version!=="UNICA")throw Error("La API no confirmó la biblioteca comercial.");
     list.unshift({...target,created_at:Date.now(),total:0});
   }
   const select=$("#conversations");select.replaceChildren();
-  for(const c of list)option(select,(c.library_version||"Original")+" · "+c.id.slice(0,8)+" · "+new Date(c.created_at).toLocaleString("es-CO"),c.id);
+  for(const c of list)option(select,(c.library_version==="UNICA"?"Comercial":"Inicio "+(c.library_version||"Original"))+" · "+c.id.slice(0,8)+" · "+new Date(c.created_at).toLocaleString("es-CO"),c.id);
   const prior=localStorage.getItem("all-conversation");
   await openConversation(target?.id||(list.some(c=>c.id===prior)?prior:list[0].id));
 }
@@ -434,8 +453,7 @@ async function load(fn){
   busy=true;controls();
   try{await fn();}catch(e){notice(e.message,true);}finally{busy=false;controls();}
 }
-$("#fresh").onclick=()=>load(()=>init(true,data?.library_version));
-document.querySelectorAll("[data-lib]").forEach(b=>b.onclick=()=>load(()=>init(false,b.dataset.lib)));
+$("#fresh").onclick=()=>load(()=>init(true));
 $("#conversations").onchange=e=>load(()=>openConversation(e.target.value));
 let timer;
 function sync(){

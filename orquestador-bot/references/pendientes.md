@@ -256,3 +256,24 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
   - **Visor de BD VPS:** elegir entre DBeaver por túnel SSH (`all_readonly`) o pestaña protegida dentro del futuro CRM/Adminer.
   - **Fix audio desplegado (`1ead8c6`):** corregido `settings.stt_max_audio_mb` → `settings.max_audio_bytes` en `public_chat.py`.
   - **Bucle T3–T6 detectado en VPS (`bf9782e0`):** el razonador/historiador rechazaron `«Si procede»` y `«Si todo está correcto»` como ambiguos y repitieron las mismas 2 preguntas en T3, T4, T5 y T6; además T6 ofreció PayPhone/PayPal aún no conectados en `/chat/`. Pendiente aprobación de César para ajustar `prompt-razonador.md` y `prompt-redactor.md` (regla anti-bucle + no ofrecer pasarelas no conectadas).
+
+- [ ] Sesión 42 · Sustituye la elección activa V1/V2. Aplicar la migración al entorno de prueba autorizado antes de usar el nuevo código. César valida la biblioteca y la recuperación de ficha en el chat. Con Abel comprobar en entorno de pruebas autorizado la recepción y relectura del pedido por identificador. Aclarar si las prohibiciones observadas corresponden a otra etapa. Mantener pendientes de importes sin respaldo y protección de gasto.
+
+- 2026-12-30 · [ ] Sesión 43 · Antes de prueba externa corregir falsos positivos de /pay/status y errores mostrados como pendientes. Verificar contrato actualizado de Abel en entorno de prueba aislado. Hito 6 pendiente de validar propuesta de follow_up_task, sincronización con agenda y aviso interno a César. Ver SESION-2026-12-30-43.md.
+
+- 2026-12-30 · Sesión 43 · [ ] Hito 6 · Validar recuperación del hilo original, retención, verificación del destinatario, categoría de plantilla y alternativa sin WhatsApp. Propuesta de sesión 43.
+
+- [ ] Sesión 43 · [Plan de seguimiento web](../insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md) sustituye el orden inicial de esta sesión. S1 pendiente. Primero distinguir solicitud, aceptación y negativa. No crear una tarea por una etiqueta. Conservar separado el pendiente de pagos.
+
+### Sesión 44 · Frentes independientes
+- [ ] Seguimiento S1 · Revisar [dibujo](../insumos-referencia/H6-S1-intencion.svg) con César antes de implementar. Después validar en Inspector. S2 detenido.
+- [ ] Pagos · Resolver falsos positivos de estado y errores confundidos con pendientes antes de pruebas externas. Mantener revisión de importes.
+- [ ] Protección contra abusos y gasto · Revisar plan de sesión 41, tarifas, límites y presupuesto por separado.
+- [ ] Biblioteca única · Mantener prueba personal de ficha y biblioteca pendiente de sesión 42.
+- [ ] Sesión 44, actualización de S1 · Diseño aprobado e implementación local disponible. Falta probar con mensajes libres y validar personalmente en Inspector → Seguimiento. Sin S2 hasta confirmación de César.
+
+### Sesión 45 · Sustituye las paradas de seguimiento de sesión 44
+- [ ] Seguimiento · Validación conjunta de César en laboratorio 8766. Revisar integración de modelos, identidad y retención, agenda real y ficha oficial antes de cualquier ampliación. Cerrar el acceso temporal al acabar el ensayo.
+- [ ] Recuperación del chat · Validar el ejemplo sintético y el widget con STT y proveedores reales solo cuando corresponda. La instancia del VPS y su turno no se han tocado. Revisar frecuencia y coste de correcciones por etapa, sin copiar conversaciones a registros generales.
+- [ ] Pagos · Continúan pendientes la verificación estricta y los importes. Sin pruebas externas.
+- [ ] Abusos y gasto · Continúa independiente el plan de sesión 41. Sin modificación de cuotas ni presupuesto.

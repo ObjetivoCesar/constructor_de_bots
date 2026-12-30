@@ -74,3 +74,4 @@ Un evaluador automático o un segundo LLM no sustituyen las pruebas de ejecució
 - Base y datos se comportan según contrato.
 - Se documentan limitaciones conocidas.
 - Bitácora y evolución quedan actualizadas.
+- Sesión 45 · [Pruebas H6 e incidente de cita recortada](../historial-sesiones/SESION-2026-12-30-45.md). Se distinguen dobles de proveedores, PostgreSQL desechable, ensayo HTTP y validación personal pendiente.

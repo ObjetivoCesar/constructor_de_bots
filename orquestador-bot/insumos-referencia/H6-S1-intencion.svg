@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850" viewBox="0 0 1100 850">
+<title>ActivaQR · S1 · Propuesta para revisión</title>
+<style>text{font:18px 'Segoe UI',sans-serif;fill:#15324a}.b{font-weight:700}.t{font-size:30px;font-weight:700}.tag{font-size:15px;font-weight:700;fill:#076963}path{stroke:#57758b;stroke-width:2;fill:none}</style>
+<rect width="1100" height="850" fill="#f5f8fb"/>
+<text x="40" y="40" class="tag">ALL   /   ACTIVAQR · CONTACTO DIGITAL     •     H6   /   S1     •     DISEÑO PARA REVISIÓN</text>
+<text x="40" y="84" class="t">¿Qué pidió o aceptó el cliente?</text>
+<rect x="40" y="108" width="1020" height="78" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="58" y="138" class="b">Hoy   ·   Mensaje + contexto → Jev 04 aporta indicios → Razonador separa los asuntos</text>
+<text x="58" y="165" class="">La derivación de seguimiento termina en borrador local. El Historiador conserva el contexto.</text>
+<rect x="40" y="212" width="1020" height="102" rx="12" fill="#dcf4ef" stroke="#c2d4dd"/>
+<text x="58" y="242" class="b">S1 propuesto   ·   El Razonador propone y el servidor comprueba</text>
+<text x="58" y="269" class="">Verificar autor, mensaje, hilo, oferta mostrada y última corrección. Conservar las demás consultas.</text>
+<text x="58" y="296" class="">Si hay una pregunta comercial, responderla primero con las FAQ y la biblioteca única.</text><path d="M550 186v26 M550 314v20 M160 334H940 M160 334v20 M420 334v20 M680 334v20 M940 334v20"/>
+<rect x="40" y="354" width="240" height="186" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="58" y="384" class="b">Solicitud</text>
+<text x="58" y="411" class="">«Contáctame en</text>
+<text x="58" y="438" class="">dos minutos».</text>
+<text x="58" y="465" class="">Aclarar si quiere</text>
+<text x="58" y="492" class="">contacto humano o</text>
+<text x="58" y="519" class="">calendario personal.</text>
+<rect x="300" y="354" width="240" height="186" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="318" y="384" class="b">Aceptación</text>
+<text x="318" y="411" class="">«Sí» tras una oferta</text>
+<text x="318" y="438" class="">clara de calendario.</text>
+<text x="318" y="465" class="">Vincular la oferta.</text>
+<text x="318" y="492" class="">Solo acepta su</text>
+<text x="318" y="519" class="">recordatorio personal.</text>
+<rect x="560" y="354" width="240" height="186" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="578" y="384" class="b">Negativa</text>
+<text x="578" y="411" class="">«No me interesa».</text>
+<text x="578" y="438" class=""></text>
+<text x="578" y="465" class="">Respetar sin insistir.</text>
+<text x="578" y="492" class="">No cancelar otros</text>
+<text x="578" y="519" class="">asuntos por inferencia.</text>
+<rect x="820" y="354" width="240" height="186" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="838" y="384" class="b">Sin certeza</text>
+<text x="838" y="411" class="">«Sí» sin referencia</text>
+<text x="838" y="438" class="">o «quizá».</text>
+<text x="838" y="465" class="">Aclarar solo si hace</text>
+<text x="838" y="492" class="">falta. Sin interés en</text>
+<text x="838" y="519" class="">retomar, seguir normal.</text><path d="M160 540v20 M420 540v20 M680 540v20 M940 540v20 M160 560H940 M550 560v20"/>
+<rect x="40" y="580" width="1020" height="100" rx="12" fill="#dcf4ef" stroke="#c2d4dd"/>
+<text x="58" y="610" class="b">Redactor → cliente   ·   Una aclaración como máximo, sin prometer llamadas ni avisos</text>
+<text x="58" y="637" class="">Ante un aplazamiento, ofrecer calendario una vez. Ante una baja, respetar el límite indicado.</text>
+<text x="58" y="664" class="">Inspector local → César   ·   Cita literal, antecedente, intención, modalidad, plazo textual y faltantes.</text><path d="M550 680v24"/>
+<rect x="40" y="704" width="1020" height="104" rx="12" fill="#fff" stroke="#c2d4dd"/>
+<text x="58" y="734" class="b">Historiador + Bibliotecario → siguiente turno</text>
+<text x="58" y="761" class="">Mantener el guardado habitual de mensajes y contexto. Recuperar el hilo y respetar la última respuesta.</text>
+<text x="58" y="788" class="">Sin tareas, alarmas, cálculo de fecha ni nuevos permisos. Una etiqueta antigua no reactiva el seguimiento.</text>
+</svg>
