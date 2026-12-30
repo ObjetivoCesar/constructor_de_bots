@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Message = "",
     [switch]$SkipGitPush,
     [switch]$SkipEnvUpload
@@ -148,21 +148,21 @@ DB_APP="${POSTGRES_APP_USER:-all_app}"
 API_PORT="${VPS_API_PORT:-8015}"
 
 # Respaldo previo a migración si ya existen tablas
-TABLE_COUNT="$(docker exec constructor_bots_db psql -U "$DB_ADMIN" -d "$DB_NAME" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" 2>/dev/null || echo 0)"
+TABLE_COUNT="$(docker exec constructor_bots_db psql -U "$DB_ADMIN" -d "$DB_NAME" -tAc "SELECT count(*) FROM information_schema.tables WHERE table_schema='public';" </dev/null 2>/dev/null || echo 0)"
 if [ "${TABLE_COUNT:-0}" -gt 0 ]; then
   BK_FILE="$BACKUP_DIR/pre_migrate_${IMAGE_TAG}_$(date +%Y%m%d_%H%M%S).dump"
-  docker exec constructor_bots_db pg_dump -U "$DB_ADMIN" -d "$DB_NAME" -Fc > "$BK_FILE"
+  docker exec constructor_bots_db pg_dump -U "$DB_ADMIN" -d "$DB_NAME" -Fc </dev/null > "$BK_FILE"
   chmod 600 "$BK_FILE"
   echo "Backup previo guardado: $BK_FILE"
 else
   echo "BD nueva sin tablas aún: se omite backup previo."
 fi
 
-# Migraciones SQL aditivas (dbmate)
-docker compose -f "__COMPOSE_FILE__" --env-file .env.vps --profile tools run --rm migrate up
+# Migraciones SQL aditivas (dbmate) — </dev/null evita que consuma stdin de bash -s
+docker compose -f "__COMPOSE_FILE__" --env-file .env.vps --profile tools run -T --rm migrate up </dev/null
 
 # Construir y levantar API aislada
-docker compose -f "__COMPOSE_FILE__" --env-file .env.vps up -d --build api
+docker compose -f "__COMPOSE_FILE__" --env-file .env.vps up -d --build api </dev/null
 
 echo "Esperando a que constructor_bots_api esté healthy..."
 for i in $(seq 1 30); do
