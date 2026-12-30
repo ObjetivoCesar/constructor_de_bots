@@ -1,0 +1,128 @@
+# Stack aislado para VPS — ALL / constructor_de_bots
+# Red propia (constructor_bots_net), volumen propio (constructor_bots_pgdata).
+# NO mezcla redes, volúmenes ni bases con otros proyectos del VPS.
+# Uso en VPS:
+#   docker compose -f compose.vps.yaml --env-file .env.vps up -d db
+#   docker compose -f compose.vps.yaml --env-file .env.vps --profile tools run --rm migrate up
+#   docker compose -f compose.vps.yaml --env-file .env.vps up -d --build api
+
+name: constructor-bots
+
+x-default-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: constructor_bots_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-all_vps}
+      POSTGRES_USER: ${POSTGRES_USER:-all_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.vps}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-all_readonly}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?Define POSTGRES_READONLY_PASSWORD en .env.vps}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-all_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Define POSTGRES_APP_PASSWORD en .env.vps}
+    # Sin ports: PostgreSQL SOLO es accesible dentro de constructor_bots_net.
+    volumes:
+      - constructor_bots_pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - constructor_bots_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-all_admin} -d ${POSTGRES_DB:-all_vps}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    mem_limit: 512m
+    logging: *default-logging
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: constructor-bots-api:${IMAGE_TAG:-latest}
+    container_name: constructor_bots_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-vps}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-all_app}:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-all_vps}?sslmode=disable
+      LOCAL_COMPANY_CODE: ${LOCAL_COMPANY_CODE:-activaqr}
+      LOCAL_PRODUCT_CODE: ${LOCAL_PRODUCT_CODE:-contacto-digital}
+      LOCAL_INPUT_CONNECTION_ID: ${LOCAL_INPUT_CONNECTION_ID:-33333333-3333-4333-8333-333333333333}
+      BIBLIOTECARIO_CONTRACTS_DIR: /contracts
+      WIDGET_DIR: /app/widget
+      ACTIVAQR_BASE_URL: ${ACTIVAQR_BASE_URL:-https://activaqr.com}
+      ACTIVAQR_ADMIN_KEY: ${ACTIVAQR_ADMIN_KEY:-}
+      ALL_PAYPHONE_SHARED_TEST_CONFIRMED: ${ALL_PAYPHONE_SHARED_TEST_CONFIRMED:-0}
+      KNOWLEDGE_FILE: ${KNOWLEDGE_FILE:-/knowledge/ActivaQR_Expediente_y_FAQ_2026-12-29-v5.md}
+      LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com/chat/completions}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-45}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      JEV: ${JEV:-}
+      GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_API_KEY_1: ${GEMINI_API_KEY_1:-}
+      GEMINI_API_KEY_2: ${GEMINI_API_KEY_2:-}
+      GEMINI_API_KEY_3: ${GEMINI_API_KEY_3:-}
+      GEMINI_API_KEY_4: ${GEMINI_API_KEY_4:-}
+      GEMINI_API_KEY_5: ${GEMINI_API_KEY_5:-}
+      STT_PROVIDER: ${STT_PROVIDER:-groq}
+      STT_BASE_URL: ${STT_BASE_URL:-}
+      STT_API_KEY: ${STT_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-whisper-large-v3-turbo}
+      STT_TIMEOUT_SECONDS: ${STT_TIMEOUT_SECONDS:-60}
+      STT_MAX_AUDIO_MB: ${STT_MAX_AUDIO_MB:-25}
+    volumes:
+      - ./.agents/skills/bibliotecario-datos/contracts:/contracts:ro
+      - ./products/activaqr/contacto-digital/evaluation:/evaluation:ro
+    # Solo loopback en el VPS; el acceso público (cuando se apruebe) irá detrás de Caddy.
+    ports:
+      - "127.0.0.1:${VPS_API_PORT:-8015}:8000"
+    networks:
+      - constructor_bots_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 512m
+    logging: *default-logging
+    restart: unless-stopped
+
+  # Migraciones SQL aditivas (bajo demanda; no queda corriendo)
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-all_admin}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-all_vps}?sslmode=disable
+      DBMATE_MIGRATIONS_DIR: /db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+    networks:
+      - constructor_bots_net
+    logging: *default-logging
+
+networks:
+  constructor_bots_net:
+    name: constructor_bots_net
+    driver: bridge
+
+volumes:
+  constructor_bots_pgdata:
+    name: constructor_bots_pgdata

@@ -1,0 +1,220 @@
+{
+  "version": "0.1",
+  "producto": "ActivaQR — Contacto Digital",
+  "estado": "Diseño para revisión de César. Sin conexión al bot.",
+  "fuente": "ActivaQR_Expediente_y_FAQ_2026-12-29-v5.md",
+  "sha256": "3e0fba8695b36184795a9a8944d80928419e74ba18300a8beb52d46de6e9a508",
+  "modalidades": [
+    "Independiente",
+    "Negocio con local",
+    "Atención a domicilio",
+    "Equipo o institución",
+    "Sin determinar"
+  ],
+  "temas": [
+    {
+      "id": "T1",
+      "tema": "Volver a encontrar el contacto",
+      "faq": [
+        "001",
+        "003",
+        "007",
+        "009"
+      ],
+      "cuando": "El cliente cuenta que suelen volver a pedirle su número o que lo conocen en redes.",
+      "pregunta": "¿Cómo te vuelven a encontrar después del primer contacto?",
+      "limite": "No atribuir pérdida de ventas ni mala presencia digital."
+    },
+    {
+      "id": "T2",
+      "tema": "Reconocer una ficha al escanear",
+      "faq": [
+        "002",
+        "005",
+        "013",
+        "019",
+        "025"
+      ],
+      "cuando": "Describe un mensaje, archivo o contacto que recibió al escanear.",
+      "pregunta": "¿Recuerdas si se abrió WhatsApp o si descargó el contacto directamente?",
+      "limite": "Si ya describió el recorrido, usarlo. No atribuir la solución de un tercero a ActivaQR."
+    },
+    {
+      "id": "T3",
+      "tema": "Facilitar recomendaciones",
+      "faq": [
+        "008",
+        "022",
+        "024"
+      ],
+      "cuando": "Una persona quiere pasar el dato a otra.",
+      "pregunta": "Cuando te recomiendan, ¿qué dato suelen compartir?",
+      "limite": "No prometer referencias ni ventas."
+    },
+    {
+      "id": "T4",
+      "tema": "Presentarse con un video",
+      "faq": [
+        "031",
+        "032"
+      ],
+      "cuando": "Quiere que el visitante entienda qué hace el negocio al recibir el contacto.",
+      "pregunta": "¿Qué te gustaría que la persona supiera al recibir tu contacto?",
+      "limite": "El negocio proporciona el video. Cambio autónomo, frecuencia y costo pendientes en 042."
+    },
+    {
+      "id": "T5",
+      "tema": "Elegir dónde compartir",
+      "faq": [
+        "034",
+        "035",
+        "036",
+        "037"
+      ],
+      "cuando": "Existe un momento físico o digital en que el cliente puede guardar los datos.",
+      "pregunta": "¿En qué momento tendría sentido invitarles a guardar tu contacto?",
+      "limite": "No asegurar impresión incluida. Si ya mira el teléfono, considerar el enlace."
+    },
+    {
+      "id": "T6",
+      "tema": "Distinguir persona, local y equipo",
+      "faq": [
+        "011",
+        "027",
+        "062",
+        "065"
+      ],
+      "cuando": "Se menciona una institución o varias personas, pero no está claro a quién deben guardar.",
+      "pregunta": "¿Quieres que guarden tu contacto, el del negocio o el de alguien del equipo?",
+      "limite": "No deducir la profesión ni el número de fichas de la mención de un local."
+    },
+    {
+      "id": "T7",
+      "tema": "Ubicación y canales públicos",
+      "faq": [
+        "027",
+        "029",
+        "009"
+      ],
+      "cuando": "Menciona redes, ubicación o dificultad para identificar el establecimiento.",
+      "pregunta": "¿Qué información te piden otra vez cuando quieren regresar?",
+      "limite": "Los enlaces públicos no garantizan posicionamiento en buscadores."
+    },
+    {
+      "id": "T8",
+      "tema": "Precio y contratación",
+      "faq": [
+        "048",
+        "049",
+        "050",
+        "052",
+        "053",
+        "055"
+      ],
+      "cuando": "Hay una pregunta concreta de precio, requisitos o entrega.",
+      "pregunta": "Resolver primero el dato solicitado. Preguntar solo si falta una precisión relevante.",
+      "limite": "Usar la fuente vigente para cada condición. Nunca inferir precios de otros productos."
+    }
+  ],
+  "sectores": [
+    {
+      "id": "S1",
+      "sector": "Salud y consultorios",
+      "ejemplos": "Medicina general, pediatría, oftalmología, odontología",
+      "situacion": "Un paciente necesita encontrar nuevamente el contacto que le dieron al salir.",
+      "pregunta": "¿A quién deben poder localizar después de la consulta, al profesional o a recepción?",
+      "oportunidad": "Distinguir al titular de quien atiende el teléfono antes de proponer la ficha. Si interesa explicar el servicio, explorar un video de presentación del consultorio.",
+      "limite": "No inferir profesión, agendamiento automático ni solicitar información clínica.",
+      "temas": [
+        "T6",
+        "T1",
+        "T2",
+        "T4"
+      ],
+      "estado": "Hipótesis para revisión",
+      "origen": "Propuesta de Astra · sesión 24 · sin experiencia de venta verificada"
+    },
+    {
+      "id": "S2",
+      "sector": "Restaurantes y alimentación",
+      "ejemplos": "Restaurante, cafetería, panadería",
+      "situacion": "Una persona quiere volver a contactar al local o recomendarlo después de una visita.",
+      "pregunta": "Cuando alguien quiere volver a pedirte, ¿cómo encuentra el número del local?",
+      "oportunidad": "Si la dificultad es recordar el número, explorar dónde compartir el contacto. Si predominan recomendaciones, priorizar el reenvío de la ficha.",
+      "limite": "No ofrecer menú, pedidos, reservas ni promociones automáticas.",
+      "temas": [
+        "T1",
+        "T5",
+        "T3",
+        "T7"
+      ],
+      "estado": "Hipótesis para revisión",
+      "origen": "Propuesta de Astra · sesión 24 · sin experiencia de venta verificada"
+    },
+    {
+      "id": "S3",
+      "sector": "Comercio minorista",
+      "ejemplos": "Tienda, ferretería, bazar",
+      "situacion": "Un comprador conoce el local pero luego necesita preguntar por otro producto.",
+      "pregunta": "Cuando salen de la tienda, ¿cómo hacen para volver a consultarles?",
+      "oportunidad": "Si lo buscan en redes, explorar cómo conservar el contacto desde una publicación. Si la relación nace en caja, explorar el mostrador.",
+      "limite": "El ejemplo de la tienda es ilustrativo. No afirmar que el negocio es difícil de encontrar.",
+      "temas": [
+        "T1",
+        "T7",
+        "T5"
+      ],
+      "estado": "Hipótesis para revisión",
+      "origen": "Propuesta de Astra · sesión 24 · sin experiencia de venta verificada"
+    },
+    {
+      "id": "S4",
+      "sector": "Oficios y servicios técnicos",
+      "ejemplos": "Carpintería, electricidad, instalaciones, reparación",
+      "situacion": "Al terminar una visita, alguien quiere guardar el número o pasarlo a un vecino.",
+      "pregunta": "Cuando te recomiendan, ¿cómo sabe la otra persona qué trabajo haces?",
+      "oportunidad": "Si trabaja por recomendación, explorar una ficha con actividad y foto. Si visita domicilios, explorar el momento de entrega del contacto.",
+      "limite": "No asumir trabajo independiente, garantías, cobertura ni disponibilidad.",
+      "temas": [
+        "T3",
+        "T6",
+        "T5"
+      ],
+      "estado": "Hipótesis para revisión",
+      "origen": "Propuesta de Astra · sesión 24 · sin experiencia de venta verificada"
+    },
+    {
+      "id": "S5",
+      "sector": "Servicios profesionales",
+      "ejemplos": "Asesoría, contabilidad, arquitectura",
+      "situacion": "Después de una reunión se comparte el dato de una persona o de una firma.",
+      "pregunta": "¿Con qué nombre quieres que te reconozcan cuando necesiten volver a contactarte?",
+      "oportunidad": "Aclarar si el contacto representa a la firma o al profesional y si otra persona suele reenviarlo.",
+      "limite": "No atribuir títulos, especialidades ni autorización institucional.",
+      "temas": [
+        "T6",
+        "T3",
+        "T1"
+      ],
+      "estado": "Hipótesis para revisión",
+      "origen": "Propuesta de Astra · sesión 24 · sin experiencia de venta verificada"
+    }
+  ],
+  "experiencias": [],
+  "plantilla_experiencia": {
+    "id": null,
+    "fuente": null,
+    "fecha": null,
+    "minuto_o_linea": null,
+    "cita_anonimizada": null,
+    "sector": null,
+    "modalidad": null,
+    "necesidad": null,
+    "pregunta_real": null,
+    "reaccion_observada": null,
+    "resultado_observado": null,
+    "interpretacion": null,
+    "temas": [],
+    "estado": "pendiente de revisión"
+  }
+}

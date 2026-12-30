@@ -1,0 +1,82 @@
+{
+  "version": "2 · experimental",
+  "sector": "Salud y consultorios",
+  "uso": "Material de consulta para decidir si conviene explorar una necesidad. Responde primero la pregunta concreta. Usa solo lo pertinente. No presentes hipótesis como hechos. No presupongas profesión, autoridad de compra, pérdidas ni datos de pacientes.",
+  "oportunidades": [
+    {
+      "tema": "Volver a encontrar al profesional",
+      "pregunta": "Cuando alguien termina una consulta, ¿cómo suele conservar el contacto público para volver a comunicarse con usted?",
+      "cuando_avanzar": "Avanzar si el profesional describe situaciones reales en las que las personas vuelven a pedir su número, no reconocen cómo lo guardaron o necesitan encontrarlo nuevamente, y considera útil que puedan conservar una ficha identificable.",
+      "cuando_esperar": "Esperar si ya existe una forma de compartir y conservar el contacto, pero el profesional no sabe si representa una dificultad real o si sus visitantes utilizarían otra alternativa.",
+      "cuando_descartar": "Descartar si el visitante no necesita conservar un contacto directo, el profesional no desea compartir un número público o la comunicación posterior se gestiona exclusivamente por otro canal que ya satisface la necesidad.",
+      "faq": [
+        "001",
+        "011",
+        "013"
+      ]
+    },
+    {
+      "tema": "Elegir el contacto correcto",
+      "pregunta": "Cuando alguien necesita comunicarse después de visitar el establecimiento, ¿qué contacto suele conservar: el general, el de una persona o el de un puesto concreto?",
+      "cuando_avanzar": "Avanzar si el establecimiento identifica contactos públicos diferenciados que las personas necesitan conservar y existe una persona responsable de decidir cuáles deben compartirse.",
+      "cuando_esperar": "Esperar si el establecimiento utiliza un contacto general que parece suficiente, o si todavía no está claro qué personas o puestos necesitan fichas independientes.",
+      "cuando_descartar": "Descartar si lo que buscan es un sistema de citas, un directorio de profesionales, asignación de pacientes, gestión de turnos o coordinación interna y consideran indispensable alguna de esas funciones para resolver su necesidad.",
+      "faq": [
+        "027",
+        "034",
+        "062",
+        "065"
+      ]
+    },
+    {
+      "tema": "Facilitar una recomendación",
+      "pregunta": "¿De qué maneras llega hoy su contacto a personas que todavía no los conocen?",
+      "cuando_avanzar": "Avanzar si el profesional o establecimiento describe situaciones reales en las que otras personas solicitan sus datos y existe interés en facilitar que quienes ya conocen el contacto puedan compartirlo completo.",
+      "cuando_esperar": "Esperar si las recomendaciones existen, pero no está claro cómo se comparten o si el contacto completo aporta una diferencia frente a las alternativas actuales.",
+      "cuando_descartar": "Descartar si no existe interés en este tipo de recomendación, no se permite compartir el contacto o la situación haría que la propuesta resulte invasiva para quien recibe atención.",
+      "faq": [
+        "008",
+        "024",
+        "022"
+      ]
+    }
+  ],
+  "criterios": [
+    [
+      "Autoridad",
+      "Orienta con una explicación útil y directa, sin imponer una entrevista."
+    ],
+    [
+      "Diagnóstico",
+      "Escucha cómo lo resuelve hoy y qué quiere conseguir. Si falta un dato decisivo, haz como máximo una pregunta breve con palabras del cliente. No vuelvas a pedir lo que ya dijo."
+    ],
+    [
+      "Beneficio",
+      "Describe una acción concreta que podría hacer quien recibe el contacto, sin garantizar resultados."
+    ],
+    [
+      "Personalización",
+      "Distingue quién decide, quién entrega, a quién guardan y quién recibe. Usa solo el precio autorizado para lo solicitado."
+    ],
+    [
+      "Objeciones",
+      "Aclara únicamente una fricción que se desprenda del mensaje. Si la solución actual le sirve, respétala."
+    ],
+    [
+      "Contraste honesto",
+      "Explica el esfuerzo o condición real junto con el beneficio. No inventes plazos ni fuerces la palabra pero."
+    ],
+    [
+      "Duda",
+      "Una pausa no demuestra una excusa. Si quiere pensarlo, dale espacio. No insistas si se despide."
+    ],
+    [
+      "Valor",
+      "Si pregunta por costo, responde con la condición completa. Compara con su alternativa sin atribuirle ventas perdidas ni calcular retornos."
+    ],
+    [
+      "Opciones",
+      "Ofrece dos caminos solo si son reales, oportunos y relevantes para su decisión. No presiones para comprar. En una situación sensible, omite la venta."
+    ]
+  ]
+}

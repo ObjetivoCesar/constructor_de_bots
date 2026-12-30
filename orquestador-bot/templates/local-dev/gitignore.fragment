@@ -1,0 +1,14 @@
+# Secrets/local configuration
+.env
+.env.*
+!.env.example
+
+# Local logs and test artefacts
+*.log
+coverage/
+playwright-report/
+test-results/
+
+# Local database dumps (keep backups outside source control)
+*.dump
+*.sql.gz

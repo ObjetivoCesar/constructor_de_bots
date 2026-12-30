@@ -1,0 +1,94 @@
+{
+  "comun": "Analiza el mensaje, el contexto de la conversación y la ficha del cliente cuando esté disponible.\n\nConsidera la fecha y hora del mensaje actual y de las interacciones anteriores. Determina si se trata de una conversación continua, la reanudación de un asunto anterior o una nueva necesidad. Asigna al historial un peso proporcional al tiempo transcurrido, la continuidad del asunto y las referencias que haga la persona a conversaciones anteriores. Si no dispones de información temporal suficiente, evita asumirla.",
+  "modulos": {
+    "flujo": {
+      "label": "01 · Comercial",
+      "pregunta": "¿La persona busca información, asesoramiento o adquirir alguno de los productos o servicios que proporciona ActivaQR?",
+      "contexto": "Identifica quién consulta, para quién necesita la solución y qué espera conseguir. Interpreta con el ADN comercial las expresiones informales, términos imprecisos y dificultades del negocio aunque la persona desconozca nuestros productos. Considera el interés por conocer servicios, evaluar alternativas, resolver inquietudes, consultar precios, cotizar, comprar, renovar o distribuir.\n\nIMPORTANTE. Ante «no entiendo cómo funciona el QR», consulta la ficha, las etiquetas y los antecedentes. Sin evidencia de adquisición o uso, es información comercial. Si ya adquirió ese servicio y solicita ayuda para usarlo, corresponde a Soporte. Un cliente existente también puede buscar una nueva solución. Una persona que quiere comenzar a vender muestra interés comercial. Si ya vende y pide ayuda para atender a su cliente o negociar una excepción, corresponde a Soporte de ventas. Distingue una petición de solución empresarial de una pregunta limitada a un servicio ajeno.",
+      "criteria": {
+        "informacion_comercial": "Quiere conocer la oferta o entender cómo funciona antes de adquirirla.",
+        "asesoramiento": "Busca resolver una necesidad o evaluar alternativas.",
+        "precios_y_cotizaciones": "Solicita un precio o proforma como posible comprador.",
+        "intencion_de_compra": "Quiere iniciar la adquisición.",
+        "renovacion_o_ampliacion": "Desea renovar o ampliar una contratación.",
+        "distribucion": "Quiere comenzar a vender o distribuir ActivaQR.",
+        "indeterminado": "Faltan indicios para distinguir el interés comercial.",
+        "no_aplica": "No solicita atención comercial."
+      }
+    },
+    "encaje": {
+      "label": "02 · Oportunidades de negocio",
+      "pregunta": "¿Existe una oportunidad de negocio que nuestra empresa debería explorar o que justifique la intervención personal de César, independientemente de la solicitud inmediata de la persona?",
+      "contexto": "Identifica quién escribe, su actividad, a quién representa, quién experimenta la necesidad y quién podría decidir. Analiza los problemas, aspiraciones, impacto declarado y resultado deseado. Considera códigos QR, identidad digital, posicionamiento, publicidad digital, automatización, digitalización y software personalizado. Valora alcance institucional, sedes, equipos, expansión, colaboración y potencial de largo plazo.\n\nIMPORTANTE. Distingue una compra personal de un médico de una contratación para su hospital. Un intermediario o vendedor puede presentar una oportunidad estratégica para su cliente, especialmente una negociación institucional que requiere precio especial. Reconócela aunque también necesite soporte. Una consulta ordinaria del vendedor sobre su panel no implica una oportunidad nueva. Considera problemas empresariales importantes susceptibles de un proyecto personalizado. No inventes presupuesto, cantidades, capacidad de decisión ni compromisos.",
+      "criteria": {
+        "estrategica": "Revisión personal de César por alcance, negociación especial o proyecto personalizado.",
+        "por_explorar": "Hay una pista útil para profundizar en una posible solución.",
+        "habitual": "Proceso comercial ordinario.",
+        "sin_oportunidad": "La gestión está clara y no revela una oportunidad comercial.",
+        "informacion_insuficiente": "Faltan elementos para determinar el potencial."
+      }
+    },
+    "rol": {
+      "label": "03A · Soporte de servicios",
+      "pregunta": "¿La persona necesita ayuda para utilizar, administrar o resolver algún inconveniente relacionado con los productos o servicios que proporciona ActivaQR?",
+      "contexto": "Identifica al solicitante, a la persona afectada y el servicio involucrado. Reconoce asistencia para utilizar, administrar, configurar, modificar, recuperar o resolver dificultades aunque se expresen con términos imprecisos. Considera etiquetas, antecedentes de adquisición y ficha.\n\nIMPORTANTE. Ante «no entiendo cómo funciona el QR», si consta la adquisición y consulta el uso, es Soporte. En una conversación inicial sin indicios de adquisición o uso, es información comercial. Si declara que ya utiliza el servicio o reporta una incidencia vinculada a él, considera esa evidencia aunque falte la ficha. Las dificultades propias de su actividad económica no demuestran una falla de ActivaQR. Si un vendedor necesita ayuda con su propio producto, clasifica aquí su rol. La gestión de ventas para sus compradores corresponde a 03B. Identifica la asistencia sin diagnosticar causas.",
+      "criteria": {
+        "cliente": "Ayuda con un servicio contratado.",
+        "usuario": "Ayuda al usuario del servicio aunque no lo haya comprado.",
+        "vendedor": "Vendedor que necesita ayuda con su propio servicio.",
+        "distribuidor_o_aliado": "Distribuidor o aliado que necesita asistencia con su propio servicio.",
+        "rol_desconocido": "Necesidad de soporte clara con rol desconocido.",
+        "indeterminado": "No se establece si requiere soporte del servicio.",
+        "no_aplica": "No corresponde a soporte de servicios."
+      }
+    },
+    "vendedores": {
+      "label": "03B · Soporte de ventas",
+      "pregunta": "¿La persona necesita ayuda, asesoramiento o asistencia para comercializar los productos y servicios de ActivaQR, gestionar una venta o atender las necesidades de sus clientes?",
+      "contexto": "Identifica quién solicita ayuda, su relación comercial, a quién representa, quién es el cliente final y qué necesita para continuar. Usa las etiquetas y antecedentes de vendedores, distribuidores, revendedores y aliados. Considera asistencia antes, durante y después de la venta, presentación de soluciones, objeciones, cotizaciones, registro de clientes, seguimiento, herramientas, activación, ventas, comisiones, atribución y paquetes de reventa.\n\nIMPORTANTE. Distingue a quien desea empezar a vender de quien ya comercializa ActivaQR. Una duda sobre su producto personal pertenece a Soporte de servicios. Si solicita ayuda para atender a un comprador, clasifícala aquí. Una consulta de procedimiento ordinaria se resuelve dentro del flujo. Si el vendedor necesita negociar un precio especial para diez QR de una clínica, requiere intervención de César y existe una oportunidad estratégica. Prioriza intervención ante descuentos excepcionales, cambios de acuerdos, proyectos personalizados o decisiones fuera de sus atribuciones. No autorices condiciones, comisiones ni beneficios.",
+      "criteria": {
+        "asesoramiento_comercial": "Orientación para presentar, argumentar o vender.",
+        "asistencia_operativa": "Panel, registro, seguimiento, consulta de información o cotización ordinaria.",
+        "comisiones_y_atribucion": "Ventas, comisiones o reconocimiento de clientes.",
+        "distribucion_y_activaciones": "Paquetes, existencias, reventa o activación.",
+        "intervencion_cesar": "Requiere negociación, autorización o decisión especial de César.",
+        "indeterminado": "Falta precisar el apoyo de ventas.",
+        "no_aplica": "No corresponde a soporte de ventas."
+      }
+    },
+    "retomar": {
+      "label": "04 · Seguimiento",
+      "pregunta": "¿La persona desea continuar, consultar, modificar, aplazar o finalizar una gestión que inició anteriormente con nuestra empresa?",
+      "contexto": "Identifica la gestión anterior, su etapa, los compromisos y quién debía actuar. Considera propuestas, cotizaciones, pedidos, pagos, soporte, reuniones y documentos. Interpreta expresiones breves usando los antecedentes.\n\nIMPORTANTE. «Ya estoy listo» puede retomar una compra aplazada, responder a una instrucción inmediata de soporte o confirmar disponibilidad para una reunión. Distingue una conversación continua de una gestión pendiente que se reanuda. Respeta la decisión más reciente y el alcance de cualquier negativa. Un cambio de asunto desplaza el pendiente anterior. No inventes acuerdos.",
+      "criteria": {
+        "retomar": "Reanuda una gestión pendiente.",
+        "estado": "Consulta su avance.",
+        "cumplir_compromiso": "Informa que cumplió un acuerdo previo.",
+        "modificar": "Solicita cambiar condiciones de la gestión.",
+        "aplazar": "Pide continuar más adelante.",
+        "cancelar": "Desiste de la gestión actual.",
+        "no_contactar": "Pide detener futuros contactos.",
+        "indeterminado": "Hay indicios de seguimiento pero falta contexto.",
+        "no_aplica": "No corresponde a seguimiento."
+      }
+    },
+    "tramite": {
+      "label": "05 · Administración",
+      "pregunta": "¿La persona desea realizar una gestión administrativa, institucional, profesional o de coordinación con nuestra empresa o con alguno de sus integrantes?",
+      "contexto": "Identifica quién consulta, a quién representa, su relación con la empresa, el destinatario y lo que espera conseguir. Considera clientes, proveedores, instituciones, profesionales, colaboradores, medios y contactos personales. Reconoce reuniones, llamadas, invitaciones, entrevistas, recados, documentos, facturación, contabilidad, ofertas de proveedores y convenios.\n\nIMPORTANTE. Diferencia vendernos publicidad de contratar la nuestra, y ofrecernos productos de querer distribuir ActivaQR. Pedir hablar con César puede tener un propósito comercial, administrativo, institucional o personal. Distingue la petición expresa de la conveniencia interna de su intervención. Una gestión administrativa puede revelar también una oportunidad. No asumas compromisos ni confirmes reuniones, propuestas o acceso a datos privados.",
+      "criteria": {
+        "agenda": "Cita, reunión o llamada.",
+        "recado": "Recado o comunicación personal.",
+        "proveedor": "Oferta entrante de productos o servicios.",
+        "facturacion": "Facturación o contabilidad.",
+        "documentacion": "Documentos o trámites.",
+        "evento": "Invitación, entrevista o evento.",
+        "alianza": "Convenio o colaboración estratégica.",
+        "institucional": "Comunicación institucional.",
+        "persona_especifica": "Pide expresamente atención de alguien en particular.",
+        "indeterminado": "Falta precisar la gestión administrativa.",
+        "no_aplica": "No corresponde a administración."
+      }
+    }
+  }
+}

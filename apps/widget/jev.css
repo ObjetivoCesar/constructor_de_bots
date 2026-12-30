@@ -1,0 +1,60 @@
+#lab{--accent:#075dbc;line-height:1.45}
+#lab h1{font-size:clamp(28px,4vw,44px);margin:0;letter-spacing:-.04em}
+#lab h2{font-size:21px;margin:0;letter-spacing:-.02em}
+#lab p{margin:8px 0 14px}
+#lab .row,#lab .tools,#lab nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#lab .row{justify-content:space-between}
+#lab nav{margin:22px 0 18px;border-bottom:1px solid var(--line);gap:4px}
+#lab button,#lab select,#lab input[type=datetime-local],#lab textarea{font:inherit;color:var(--ink);background:white;border:1px solid var(--line-strong);border-radius:9px;padding:9px 12px;max-width:100%}
+#lab button,#lab select{font-size:14px;cursor:pointer;font-weight:600}
+#lab nav button{border:none;background:none;color:var(--muted);padding:12px 16px;border-radius:8px 8px 0 0}
+#lab nav .on{color:var(--accent);background:white;box-shadow:inset 0 -3px var(--accent)}
+#lab button:hover,#lab button.active{background:var(--brand-soft);border-color:var(--accent)}
+#lab button.primary{background:var(--accent);color:white;border:none;padding:12px 18px}
+#lab button:disabled{opacity:.48;cursor:wait}
+#lab article,#lab aside{background:white;border-radius:18px;box-shadow:var(--shadow-card);padding:clamp(16px,2vw,26px);min-width:0;border:1px solid var(--line)}
+#lab .split{display:grid;grid-template-columns:minmax(300px,32%) minmax(0,1fr);gap:18px;align-items:start}
+#lab label{display:block;font-weight:600;margin:16px 0 6px;font-size:14px}
+#lab textarea,#lab input[type=datetime-local],#lab aside select,#lab #run{display:block;width:100%;margin:6px 0 12px;resize:vertical}
+#lab textarea{font-weight:400;font-size:16px}
+#lab .check,#lab small,#lab summary,#lab #status{font-weight:400;color:var(--muted);font-size:13px}
+#lab small{display:block;margin:5px 0}
+#lab #status,#lab .chip{border-radius:8px;padding:6px 10px;background:#e2f2ff;color:#0754a0;font-size:13px}
+#lab #notice,#lab .warn{background:#fff1d8;color:#854300;padding:12px;border-radius:10px}
+#lab .item{border-top:1px solid var(--line);padding:16px 0}
+#lab details{margin-top:8px;overflow-wrap:anywhere}
+#lab summary{cursor:pointer;color:#175e9e}
+#lab .prob{display:grid;grid-template-columns: minmax(90px,1fr) 2fr 55px;align-items:center;gap:8px;font-size:13px;padding:3px 0}
+#lab progress{accent-color:#087bc4;width:100%}
+#lab .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:10px;margin:16px 0}
+#lab .tile,#lab blockquote{background:var(--surface-2);border-radius:10px;padding:14px;margin:0;overflow-wrap:anywhere}
+#lab .tile strong{font-size:20px;letter-spacing:-.03em}
+#lab .scroll{overflow:auto}
+#lab table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}
+#lab th,#lab td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+#lab th{font-size:12px;color:var(--muted);background:var(--surface-2)}
+#lab #turns{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+#lab .bad{color:#aa291c}
+#lab .good{color:#07599f}
+#lab #answers{overflow-wrap:anywhere}
+#lab #answers .tools{margin:10px 0}
+#lab button:focus-visible,#lab select:focus-visible{outline:3px solid #159ae6}
+@media(max-width:850px){#lab .split{grid-template-columns:1fr}#lab nav button{font-size:13px;padding:10px 7px}#lab .tools{gap:5px}}#lab h1{max-width:none}#lab textarea{min-height:0}#lab[aria-busy=true] button:not(#stop){pointer-events:none;opacity:.65}
+#lab .review{background:var(--surface-2);padding:14px;border:1px solid var(--line);border-radius:12px}
+#lab .review[hidden]{display:none}
+#lab .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}
+#lab .choices label{margin:0;min-width:0}
+#lab .choices select{display:block;margin-top:6px;width:100%}
+#lab .review-result{font-size:14px;margin-top:10px}
+#lab .review-result p,#lab details small{white-space:pre-line}
+#lab .review textarea{box-sizing:border-box}
+#routeReview{margin:18px 0}
+#routeReview h3{margin:0 0 14px}
+#routeReview fieldset{min-width:0;margin:14px 0 0;padding:12px;border-radius:10px;border:1px solid var(--line);background:white}
+#routeReview legend{font-weight:650;font-size:15px}
+#routeReview .mark{border-top:1px solid var(--line);padding:8px 0}
+#routeReview .mark label{margin:0;cursor:pointer;font-weight:500}
+#routeReview .mark:has(:checked) label{color:#9a2819}
+#routeReview [hidden]{display:none!important}
+#directBox select{display:block;width:100%;margin:6px 0}
+#lab .review-result{border-left:3px solid var(--accent);padding:12px 16px;background:var(--surface-2);margin:14px 0}

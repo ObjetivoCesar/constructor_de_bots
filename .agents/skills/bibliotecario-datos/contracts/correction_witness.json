@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/correction_witness.json",
+  "contract_name": "correction_witness",
+  "title": "ALL correction_witness contract",
+  "description": "Testigo obligatorio de correccion (ADR-018): entidad corregible cerrada, motivo >= 10 chars no blancos, previous y next tipados. Prohibido sobrescribir en silencio o corregir tablas append-only.",
+  "version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "witness_id",
+    "entity_key",
+    "record_id",
+    "motivo",
+    "field_changes",
+    "authorized_role",
+    "recorded_at"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "common_defs.json#/$defs/contract_version" },
+    "witness_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "entity_key": { "$ref": "common_defs.json#/$defs/correctable_entity_key" },
+    "record_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "motivo": { "$ref": "common_defs.json#/$defs/reason_text" },
+    "field_changes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field_name", "previous", "next"],
+        "properties": {
+          "field_name": { "$ref": "common_defs.json#/$defs/writable_field_key" },
+          "previous": { "$ref": "common_defs.json#/$defs/typed_value" },
+          "next": { "$ref": "common_defs.json#/$defs/typed_value" }
+        }
+      }
+    },
+    "authorized_role": {
+      "type": "string",
+      "enum": ["BOT_PUBLICO", "ADMIN_DIAGNOSTICS"]
+    },
+    "recorded_at": { "$ref": "common_defs.json#/$defs/iso_datetime" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "authorized_role": { "const": "BOT_PUBLICO" } }
+      },
+      "then": {
+        "properties": {
+          "entity_key": { "const": "product_dossier" }
+        }
+      }
+    }
+  ]
+}

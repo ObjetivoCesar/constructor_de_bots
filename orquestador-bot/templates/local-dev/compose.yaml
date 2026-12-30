@@ -1,0 +1,24 @@
+# Plantilla de referencia: solo PostgreSQL local.
+# Copiar a la raiz del proyecto despues de revisar el compose existente y aprobar Hito 1.
+# Ejecutar desde la raiz: docker compose --env-file .env -f compose.local.yaml up -d
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-constructor_local}
+      POSTGRES_USER: ${POSTGRES_USER:-constructor_local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - constructor_bots_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-constructor_local} -d ${POSTGRES_DB:-constructor_local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  constructor_bots_pgdata:
+    name: constructor_bots_pgdata

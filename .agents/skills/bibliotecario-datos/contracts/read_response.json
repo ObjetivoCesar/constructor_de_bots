@@ -1,0 +1,285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/read_response.json",
+  "contract_name": "read_response",
+  "title": "ALL bibliotecario-datos read_response contract",
+  "description": "Respuesta estructurada de lectura (ADR-018). Separa OK (datos), EMPTY (vacio: true + nota exclusiva) y ERROR (vacio: null). Mapea source_keys y vigencia_hash por intent.",
+  "version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "trace_id",
+    "intent",
+    "status",
+    "source_keys",
+    "consulted_at",
+    "vacio",
+    "row_count",
+    "rows",
+    "nota",
+    "human_translation_required",
+    "vigencia_hash",
+    "error_code",
+    "error_message"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "common_defs.json#/$defs/contract_version" },
+    "request_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "trace_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "get_product_public_profile",
+        "list_active_product_rules",
+        "search_knowledge_entries",
+        "search_media_assets",
+        "get_media_asset_metadata",
+        "get_contact_product_dossier",
+        "get_conversation_context",
+        "list_execution_traces",
+        "list_system_logs"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["OK", "EMPTY", "ERROR"]
+    },
+    "source_keys": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common_defs.json#/$defs/entity_key" }
+    },
+    "consulted_at": { "$ref": "common_defs.json#/$defs/iso_datetime" },
+    "vacio": { "type": ["boolean", "null"] },
+    "row_count": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "rows": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "common_defs.json#/$defs/data_record" }
+    },
+    "nota": {
+      "type": ["string", "null"],
+      "maxLength": 300
+    },
+    "human_translation_required": { "type": "boolean" },
+    "vigencia_hash": {
+      "oneOf": [
+        { "$ref": "common_defs.json#/$defs/sha256_hex" },
+        { "type": "null" }
+      ]
+    },
+    "error_code": {
+      "oneOf": [
+        { "$ref": "common_defs.json#/$defs/gate_error_code" },
+        { "type": "null" }
+      ]
+    },
+    "error_message": {
+      "type": ["string", "null"],
+      "maxLength": 300
+    }
+  },
+  "allOf": [
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "status": { "const": "OK" },
+            "source_keys": { "minItems": 1 },
+            "vacio": { "const": false },
+            "row_count": { "minimum": 1 },
+            "rows": { "minItems": 1 },
+            "nota": { "type": "null" },
+            "human_translation_required": { "const": false },
+            "error_code": { "type": "null" },
+            "error_message": { "type": "null" }
+          }
+        },
+        {
+          "properties": {
+            "status": { "const": "EMPTY" },
+            "source_keys": { "minItems": 1 },
+            "vacio": { "const": true },
+            "row_count": { "const": 0 },
+            "rows": { "maxItems": 0 },
+            "nota": { "$ref": "common_defs.json#/$defs/reason_text" },
+            "human_translation_required": { "const": true },
+            "error_code": { "type": "null" },
+            "error_message": { "type": "null" }
+          }
+        },
+        {
+          "properties": {
+            "status": { "const": "ERROR" },
+            "vacio": { "type": "null" },
+            "row_count": { "const": 0 },
+            "rows": { "maxItems": 0 },
+            "nota": { "type": "null" },
+            "human_translation_required": { "const": true },
+            "error_code": { "$ref": "common_defs.json#/$defs/gate_error_code" },
+            "error_message": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 300,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "if": {
+        "properties": {
+          "status": { "enum": ["OK", "EMPTY"] },
+          "intent": { "enum": ["list_active_product_rules", "search_knowledge_entries"] }
+        }
+      },
+      "then": {
+        "properties": {
+          "vigencia_hash": { "$ref": "common_defs.json#/$defs/sha256_hex" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_product_public_profile" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "product_instance" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_product_public_profile" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "row_count": { "maximum": 1 },
+          "rows": { "maxItems": 1, "items": { "properties": { "entity_key": { "const": "product_instance" }, "approval_status": { "const": "approved" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_active_product_rules" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "product_rule" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_active_product_rules" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "const": "product_rule" }, "approval_status": { "const": "approved" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "search_knowledge_entries" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "knowledge_entry" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "search_knowledge_entries" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "const": "knowledge_entry" }, "approval_status": { "const": "approved" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "enum": ["search_media_assets", "get_media_asset_metadata"] }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "media_asset" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "enum": ["search_media_assets", "get_media_asset_metadata"] }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "const": "media_asset" }, "approval_status": { "const": "approved" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_media_asset_metadata" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "row_count": { "maximum": 1 },
+          "rows": { "maxItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_contact_product_dossier" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "enum": ["product_dossier", "contact"] } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_contact_product_dossier" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "row_count": { "maximum": 1 },
+          "rows": { "maxItems": 1, "items": { "properties": { "entity_key": { "const": "product_dossier" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_conversation_context" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "enum": ["conversation", "conversation_turn", "extracted_fact"] } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "get_conversation_context" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "enum": ["conversation", "conversation_turn", "extracted_fact"] } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_execution_traces" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "execution_trace" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_execution_traces" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "const": "execution_trace" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_system_logs" }, "status": { "enum": ["OK", "EMPTY"] } } },
+      "then": {
+        "properties": {
+          "source_keys": { "items": { "const": "system_log" } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "intent": { "const": "list_system_logs" }, "status": { "const": "OK" } } },
+      "then": {
+        "properties": {
+          "rows": { "items": { "properties": { "entity_key": { "const": "system_log" } } } }
+        }
+      }
+    }
+  ]
+}

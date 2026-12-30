@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Laboratorio Jev · ALL</title><link rel="icon" href="all.jpg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="jev.css?rutas2"><script defer src="jev.js?destinos3"></script></head>
+<body><div class="page">
+<header class="topbar"><a class="brand" href="./"><span class="brand-mark"><img src="all.jpg" alt="ALL"></span><span class="brand-copy"><strong>ALL</strong><small>← Volver al widget</small></span></a><span class="product-chip">ActivaQR · Evaluación local</span></header>
+<main id="lab">
+<div class="row"><div><p class="eyebrow">5.6.1 · Router contextual</p><h1>Laboratorio Jev</h1></div><span id="status" role="status">Cargando…</span></div>
+<nav><button data-page="test" class="on">Clasificar</button><button data-page="kpi">Indicadores</button><button data-page="matrix">Casos</button><button data-page="settings">Preguntas</button></nav>
+<p id="notice" role="alert" hidden></p>
+<p><small>Ronda 2 · Las pruebas anteriores están archivadas y no se usan como ejemplos.</small></p>
+<section id="test">
+<div class="split"><aside>
+<div class="row"><h2>Conversación</h2><button id="fresh">+ Nueva</button></div>
+<select id="sessions" aria-label="Historial"></select>
+<div id="turns"></div>
+<form id="send">
+<label>Ficha, etiquetas e informe previo · opcional<textarea id="report" rows="3" placeholder="Asunto pendiente y última pregunta del asistente"></textarea></label>
+<label>Última interacción · hora de Bogotá<input type="datetime-local" id="previous"></label>
+<small>En blanco se usa la hora del último turno de esta conversación. Para otro caso usa + Nueva. El historial de mensajes no se envía automáticamente.</small>
+<label>Mensaje de prueba<textarea id="message" required maxlength="2400" rows="4" placeholder="Escribe lo que diría un cliente…"></textarea></label>
+<label class="check"><input id="consent" type="checkbox" required> Solo ejemplos ficticios, sin nombres, teléfonos ni datos privados.</label>
+<button class="primary" id="run">Clasificar con Jev</button>
+<small>Jev recibe el mensaje, el informe, las preguntas y el ADN. Al calificar pruebas manuales, autorizas reutilizar su texto ficticio, informe, destinos y contraejemplos en próximas pruebas manuales con TypeSafe. Se usan hasta cuatro revisiones compatibles recientes. Los casos de la matriz quedan separados.</small>
+</form>
+<div id="outcome"></div>
+</aside><article id="answers"></article></div>
+</section>
+<section id="kpi" hidden><article>
+<div class="row"><h2>Resultados de la ronda</h2><div class="tools">
+<select id="sample" aria-label="Muestra"><option value="manual">Mis conversaciones</option><option value="desarrollo">Desarrollo · 47</option><option value="reserva">Reserva · 20</option><option value="todos">Todas las muestras</option></select>
+<select id="window" aria-label="Ventana"><option>20</option><option>30</option><option>40</option><option value="0">Todas</option></select>
+<select id="filter" aria-label="Resultado"><option value="">Todo resultado</option><option>venta</option><option>sin venta</option><option>derivada</option><option>pendiente</option></select>
+</div></div><div id="metrics"></div>
+</article></section>
+<section id="matrix" hidden><article><div class="row"><h2>Matriz de referencia</h2><select id="group" aria-label="Grupo de casos"><option value="desarrollo">Desarrollo · 47</option><option value="reserva">Reserva · 20</option></select></div>
+<p>Las referencias antiguas corresponden a otras preguntas. Los módulos se califican manualmente. La reserva se evalúa una vez por caso. Si se usa para ajustar criterios, habrá que crear una nueva.</p>
+<div class="row"><button id="batch" class="primary">Evaluar casos pendientes</button><span id="progress"></span><button id="stop" hidden>Detener tras este caso</button></div><div id="cases"></div></article></section>
+<section id="settings" hidden><article><h2>Configuración de preguntas</h2><p>Solo se cambian con tu confirmación. Se conserva el historial. Cada cambio genera una nueva combinación para las próximas evaluaciones.</p><div id="config"></div></article></section>
+</main></div></body></html>

@@ -1,0 +1,28 @@
+flowchart TD
+  A[Texto intacto] --> B[Bibliotecario registra y recupera]
+  B --> C[1 · Jev orienta]
+  B --> D[Índice local busca en preguntas y respuestas]
+  B --> E[Informe, ficha y referencias activas separados]
+  C --> F[2 · Razonador decide necesidad y foco]
+  D --> F
+  E --> F
+  F --> G{Foco y versión}
+  G -->|Iguales| H[Reutilizar referencias vigentes]
+  G -->|Nuevo o cambiado| I[Cargar tema y sector por ID. Pausar anterior]
+  G -->|Indeterminado| J[Fuentes generales o aclaración]
+  I --> K[Comprobar respaldo y vigencia]
+  H --> K
+  J --> K
+  K -->|Falta respaldo| L[Aclarar u ofrecer revisión]
+  K -->|Hay evidencia| M[3 · Redactor Comercial]
+  L --> M
+  M --> N[Primero respuesta. Después informe provisional]
+  N --> O[Registrar original de Alejandra]
+  O --> P{Widget confirma texto}
+  P -->|Pendiente| Q[Reconciliar por ID]
+  Q --> P
+  P -->|Sí| R[Historiador valida citas, turnos y campos]
+  R -->|Error| S[Reparar solo el informe]
+  S --> R
+  R -->|Válido| T[Guardar versión, etiquetas, ficha y referencias por separado]
+  T --> U[Releer y comprobar]

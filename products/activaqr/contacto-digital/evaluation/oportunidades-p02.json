@@ -1,0 +1,11 @@
+{
+  "label": "Oportunidades de negocio",
+  "instructions": "¿Qué oportunidad revela la necesidad del cliente y quién debería explorarla? Evalúa el mensaje y el informe vigente independientemente de la gestión elegida. Distingue quién escribe, quién padece la dificultad y quién decidiría la compra. Si un proveedor podría estar hablando por su cliente, no supongas a quién representa ni quién contrata.\n\nIdentifica el problema concreto, su impacto declarado y el resultado deseado. Considera la revisión personal de César por alcance institucional, varias sedes, expansión o un problema operativo importante que pueda requerir software a medida, automatización, digitalización o posicionamiento. La saturación de la atención en una institución es una señal aunque se desconozca quién escribe. Una solicitud para uso personal de quien trabaja allí no adquiere esa escala.\n\nCuando falte definir la solución pero haya una pista útil, explora el objetivo. La publicidad de un restaurante puede llevar a aclarar cómo mostrar su menú y un adhesivo puede facilitar que los clientes encuentren al profesional. Usa el ADN para reconocer posibilidades. No inventes presupuesto, volumen, autoridad de compra, productos ni compromisos. Elige una sola alternativa.",
+  "criteria": {
+    "estrategica": "Revisión de César por escala, alcance institucional, colaboración relevante o una dificultad concreta con potencial de proyecto personalizado. Tiene prioridad aunque falte aclarar quién contrata.",
+    "por_explorar": "Hay una pista concreta de una necesidad que ActivaQR podría resolver o complementar. Conviene que el bot aclare el objetivo antes de ofrecer una solución.",
+    "habitual": "La persona pide una solución o consulta ordinaria que el bot puede atender y no hay señales estratégicas.",
+    "sin_oportunidad": "La gestión está clara y no hay una necesidad comercial relacionada, por ejemplo un recado ajeno o una cortesía aislada.",
+    "informacion_insuficiente": "Falta contexto para reconocer una oportunidad o descartarla. Una mención aislada de un oficio o un material no basta."
+  }
+}

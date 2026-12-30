@@ -1,0 +1,380 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/common_defs.json",
+  "contract_name": "common_defs",
+  "title": "ALL bibliotecario-datos common definitions",
+  "description": "Definiciones compartidas v0.1.0 para contratos cerrados del motor comun ALL. Sin nombres de empresas, productos ni personas.",
+  "version": "0.1.0",
+  "$defs": {
+    "contract_version": {
+      "type": "string",
+      "const": "0.1.0"
+    },
+    "uuid": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "sha256_hex": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "iso_datetime": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?(?:Z|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$"
+    },
+    "non_empty_text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+    },
+    "reason_text": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 300,
+      "pattern": "^(?:\\s*\\S){10,}[\\s\\S]*$"
+    },
+    "readable_field_key": {
+      "type": "string",
+      "description": "Permite leer metadatos temporales como created_at o updated_at en read_response.",
+      "pattern": "^[a-z][a-z0-9_]{1,50}$"
+    },
+    "writable_field_key": {
+      "type": "string",
+      "description": "Bloquea claves reservadas o de aislamiento en escrituras y correcciones.",
+      "pattern": "^[a-z][a-z0-9_]{1,50}$",
+      "not": {
+        "enum": [
+          "id",
+          "company_id",
+          "product_id",
+          "sql",
+          "table",
+          "deleted_at",
+          "approval_status",
+          "created_at",
+          "updated_at",
+          "schema_migrations"
+        ]
+      }
+    },
+    "actor_role": {
+      "type": "string",
+      "enum": [
+        "BOT_PUBLICO",
+        "WIDGET_LOCAL",
+        "SYSTEM_TRACER",
+        "ADMIN_DIAGNOSTICS"
+      ]
+    },
+    "channel_type": {
+      "type": "string",
+      "enum": [
+        "WIDGET_LOCAL",
+        "CHANNEL_ADAPTER",
+        "INTERNAL_ADMIN"
+      ]
+    },
+    "entity_key": {
+      "type": "string",
+      "enum": [
+        "product_instance",
+        "input_connection",
+        "contact",
+        "product_dossier",
+        "conversation",
+        "conversation_turn",
+        "extracted_fact",
+        "knowledge_entry",
+        "media_asset",
+        "product_rule",
+        "execution_trace",
+        "system_log",
+        "escalation_alert"
+      ]
+    },
+    "correctable_entity_key": {
+      "type": "string",
+      "description": "Entidades corregibles con testigo. Excluye tablas append-only (conversation_turn, execution_trace, system_log, escalation_alert) y configuracion critica (product_instance, input_connection).",
+      "enum": [
+        "contact",
+        "product_dossier",
+        "extracted_fact",
+        "knowledge_entry",
+        "media_asset",
+        "product_rule"
+      ]
+    },
+    "approval_status": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "pending_validation",
+        "pilot",
+        "blocked"
+      ]
+    },
+    "epistemic_status": {
+      "type": "string",
+      "enum": [
+        "extracted",
+        "tentative",
+        "omitted_by_user",
+        "unclear",
+        "corrected_by_user",
+        "corrected_by_admin"
+      ]
+    },
+    "trace_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "running",
+        "succeeded",
+        "failed",
+        "skipped",
+        "waiting_human"
+      ]
+    },
+    "gate_error_code": {
+      "type": "string",
+      "enum": [
+        "MISSING_SCOPE",
+        "SCOPE_BINDING_MISMATCH",
+        "UNAUTHORIZED_ROLE",
+        "SCHEMA_VALIDATION_FAILED",
+        "SQL_OR_RAW_DDL_FORBIDDEN",
+        "FILE_IO_FORBIDDEN",
+        "PAYLOAD_HASH_MISMATCH_ON_RETRY",
+        "MISSING_CORRECTION_WITNESS",
+        "WITNESS_REASON_TOO_SHORT",
+        "NON_CORRECTABLE_ENTITY",
+        "NO_OP_CORRECTION",
+        "CONFLICT_RECORD_EXISTS",
+        "PRODUCT_CROSS_ACCESS_DENIED",
+        "VALIDATION_PENDING_ITEM_BLOCKED",
+        "TRACE_LOCKED_AFTER_REJECTIONS",
+        "DB_RLS_VIOLATION",
+        "DB_TIMEOUT",
+        "INTERNAL_ERROR"
+      ]
+    },
+    "value_type": {
+      "type": "string",
+      "enum": [
+        "DECIMAL",
+        "INTEGER",
+        "TEXT",
+        "BOOLEAN",
+        "DATETIME",
+        "UUID",
+        "NULL"
+      ]
+    },
+    "typed_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["value_type", "value"],
+      "properties": {
+        "value_type": { "$ref": "#/$defs/value_type" },
+        "value": {
+          "type": ["string", "integer", "boolean", "null"],
+          "maxLength": 8000
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "value_type": { "const": "DECIMAL" } } },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d{1,4})?$"
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "INTEGER" } } },
+          "then": {
+            "properties": {
+              "value": { "type": "integer" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "TEXT" } } },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8000,
+                "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "BOOLEAN" } } },
+          "then": {
+            "properties": {
+              "value": { "type": "boolean" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "DATETIME" } } },
+          "then": {
+            "properties": {
+              "value": { "$ref": "#/$defs/iso_datetime" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "UUID" } } },
+          "then": {
+            "properties": {
+              "value": { "$ref": "#/$defs/uuid" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "value_type": { "const": "NULL" } } },
+          "then": {
+            "properties": {
+              "value": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "typed_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "typed_value"],
+      "properties": {
+        "key": { "$ref": "#/$defs/writable_field_key" },
+        "typed_value": { "$ref": "#/$defs/typed_value" }
+      }
+    },
+    "read_typed_field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "typed_value"],
+      "properties": {
+        "key": { "$ref": "#/$defs/readable_field_key" },
+        "typed_value": { "$ref": "#/$defs/typed_value" }
+      }
+    },
+    "trusted_scope": {
+      "type": "object",
+      "description": "Inyectado SOLO por el servidor o adaptador de entrada (ADR-015 barrera 1). Prohibido que el LLM proponga o sobrescriba estos campos.",
+      "additionalProperties": false,
+      "required": [
+        "company_id",
+        "product_id",
+        "actor_role",
+        "channel_type",
+        "input_connection_id"
+      ],
+      "properties": {
+        "company_id": { "$ref": "#/$defs/uuid" },
+        "product_id": { "$ref": "#/$defs/uuid" },
+        "actor_role": { "$ref": "#/$defs/actor_role" },
+        "channel_type": { "$ref": "#/$defs/channel_type" },
+        "input_connection_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/uuid" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "actor_role": { "const": "BOT_PUBLICO" } } },
+          "then": {
+            "properties": {
+              "channel_type": { "enum": ["WIDGET_LOCAL", "CHANNEL_ADAPTER"] },
+              "input_connection_id": { "$ref": "#/$defs/uuid" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "actor_role": { "const": "WIDGET_LOCAL" } } },
+          "then": {
+            "properties": {
+              "channel_type": { "const": "WIDGET_LOCAL" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "actor_role": { "enum": ["SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] } } },
+          "then": {
+            "properties": {
+              "channel_type": { "const": "INTERNAL_ADMIN" }
+            }
+          }
+        }
+      ]
+    },
+    "trace_meta": {
+      "type": "object",
+      "description": "Identificadores de trazabilidad real alineados con mapa-observabilidad.md y ADR-015.",
+      "additionalProperties": false,
+      "required": [
+        "trace_id",
+        "parent_span_id",
+        "conversation_id",
+        "message_id",
+        "emitted_at"
+      ],
+      "properties": {
+        "trace_id": { "$ref": "#/$defs/uuid" },
+        "parent_span_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/uuid" },
+            { "type": "null" }
+          ]
+        },
+        "conversation_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/uuid" },
+            { "type": "null" }
+          ]
+        },
+        "message_id": {
+          "oneOf": [
+            { "$ref": "#/$defs/uuid" },
+            { "type": "null" }
+          ]
+        },
+        "emitted_at": { "$ref": "#/$defs/iso_datetime" }
+      }
+    },
+    "data_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id",
+        "entity_key",
+        "approval_status",
+        "fields"
+      ],
+      "properties": {
+        "record_id": { "$ref": "#/$defs/uuid" },
+        "entity_key": { "$ref": "#/$defs/entity_key" },
+        "approval_status": { "$ref": "#/$defs/approval_status" },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/read_typed_field" }
+        }
+      }
+    }
+  }
+}

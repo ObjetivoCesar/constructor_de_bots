@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/read_request.json",
+  "contract_name": "read_request",
+  "title": "ALL bibliotecario-datos read_request contract",
+  "description": "Puerta unica de lectura (ADR-015, ADR-018). Separa trusted_scope (servidor) de intent/params cerrados por rama via oneOf. Cero SQL libre, cero campos cruzados entre intents.",
+  "version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "trusted_scope",
+    "trace_meta",
+    "intent",
+    "params"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "common_defs.json#/$defs/contract_version" },
+    "request_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "trusted_scope": { "$ref": "common_defs.json#/$defs/trusted_scope" },
+    "trace_meta": { "$ref": "common_defs.json#/$defs/trace_meta" },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "get_product_public_profile",
+        "list_active_product_rules",
+        "search_knowledge_entries",
+        "search_media_assets",
+        "get_media_asset_metadata",
+        "get_contact_product_dossier",
+        "get_conversation_context",
+        "list_execution_traces",
+        "list_system_logs"
+      ]
+    },
+    "params": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "intent": { "const": "get_product_public_profile" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "list_active_product_rules" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "search_knowledge_entries" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query_text"],
+          "properties": {
+            "query_text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 20 }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "search_media_assets" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["query_text"],
+          "properties": {
+            "query_text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 240,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 10 }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "get_media_asset_metadata" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["media_asset_id"],
+          "properties": {
+            "media_asset_id": { "$ref": "common_defs.json#/$defs/uuid" }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "get_contact_product_dossier" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contact_id"],
+          "properties": {
+            "contact_id": { "$ref": "common_defs.json#/$defs/uuid" }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "get_conversation_context" },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["conversation_id"],
+          "properties": {
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "list_execution_traces" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": {
+              "enum": ["WIDGET_LOCAL", "SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"]
+            }
+          }
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "anyOf": [
+            { "required": ["trace_id"] },
+            { "required": ["conversation_id"] }
+          ],
+          "properties": {
+            "trace_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "list_system_logs" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "const": "ADMIN_DIAGNOSTICS" }
+          }
+        },
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["limit"],
+          "anyOf": [
+            { "required": ["trace_id"] },
+            { "required": ["conversation_id"] },
+            { "required": ["since_at"] }
+          ],
+          "properties": {
+            "trace_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "since_at": { "$ref": "common_defs.json#/$defs/iso_datetime" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+          }
+        }
+      }
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "trusted_scope": {
+            "properties": { "actor_role": { "const": "BOT_PUBLICO" } }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trace_meta": {
+            "properties": {
+              "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

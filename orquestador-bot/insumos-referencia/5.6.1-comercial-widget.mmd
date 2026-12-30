@@ -1,0 +1,21 @@
+flowchart TD
+  A["Widget · Mensaje original"] --> J["Jev · Seis preguntas del laboratorio"]
+  H["Informe previo o vacío"] --> J
+  F["Ficha del cliente · Ficticia en 5.6.1<br/>Recuperación por teléfono propuesta para Hito 6"] -.-> J
+  J --> D{"Decisión local de destino y tarea"}
+  D --> C["01 Comercial · Resolver requisitos con FAQ 052"]
+  D -.-> O["02 Oportunidades de negocio<br/>Puede coexistir con otra gestión"]
+  D -.-> S["03A Soporte de servicios"]
+  D -.-> V["03B Soporte de ventas"]
+  D -.-> T["04 Seguimiento"]
+  D -.-> M["05 Administración"]
+  D -.-> X["Atención directa si se requiere aclaración"]
+  C --> R["LLM · Redactar y mostrar la respuesta de Alejandra"]
+  R --> L["Registro temporal · Mensaje y respuesta visibles, autor y hora"]
+  L --> I["Historiador · Asunto, pregunta literal, opciones, correcciones y pendientes"]
+  I --> H
+  I --> N["Esperar siguiente mensaje"] --> A
+  classDef active fill:#deecff,stroke:#2362ac,color:#102d4c
+  class C,R,L,I active
+  style J fill:#dcf7ee,stroke:#289574
+  style F fill:#fff5dc,stroke:#d0a542

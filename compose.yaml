@@ -1,0 +1,121 @@
+# Entorno local aislado — ALL (Microobjetivo 2.1 / Hito 2)
+# Arrancar:  docker compose --env-file .env up -d
+# Detener:   docker compose down
+# Reiniciar: docker compose restart
+# Nota: ambos puertos se enlazan únicamente a 127.0.0.1 (solo tu PC).
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: all_local_db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-all_local}
+      POSTGRES_USER: ${POSTGRES_USER:-all_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      POSTGRES_READONLY_USER: ${POSTGRES_READONLY_USER:-all_readonly}
+      POSTGRES_READONLY_PASSWORD: ${POSTGRES_READONLY_PASSWORD:?Define POSTGRES_READONLY_PASSWORD en .env}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-all_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Define POSTGRES_APP_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      # PostgreSQL 18+: montar /var/lib/postgresql (los datos viven en un subdirectorio por versión)
+      - all_pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-all_admin} -d ${POSTGRES_DB:-all_local}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  adminer:
+    image: adminer:latest
+    container_name: all_local_adminer
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "127.0.0.1:8088:8080"
+    restart: unless-stopped
+
+  # API local + widget observable (Hito 3): sin canales externos ni proveedor LLM todavía.
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: all_local_api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: local
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: postgresql://${POSTGRES_APP_USER:-all_app}:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-all_local}?sslmode=disable
+      LOCAL_COMPANY_CODE: ${LOCAL_COMPANY_CODE:-activaqr}
+      LOCAL_PRODUCT_CODE: ${LOCAL_PRODUCT_CODE:-contacto-digital}
+      LOCAL_INPUT_CONNECTION_ID: ${LOCAL_INPUT_CONNECTION_ID:-33333333-3333-4333-8333-333333333333}
+      BIBLIOTECARIO_CONTRACTS_DIR: /contracts
+      WIDGET_DIR: /widget
+      ACTIVAQR_BASE_URL: ${ACTIVAQR_BASE_URL:-https://activaqr.com}
+      ACTIVAQR_ADMIN_KEY: ${ACTIVAQR_ADMIN_KEY:-}
+      ALL_PAYPHONE_SHARED_TEST_CONFIRMED: ${ALL_PAYPHONE_SHARED_TEST_CONFIRMED:-0}
+      KNOWLEDGE_FILE: /knowledge/ActivaQR_Expediente_y_FAQ_2026-12-29-v5.md
+      # 5.6.1: perfil local explícito. No reutilizar URL, modelo o clave genérica de Gemini.
+      LLM_PROVIDER: deepseek
+      LLM_BASE_URL: "https://api.deepseek.com/chat/completions"
+      LLM_API_KEY: ""
+      LLM_MODEL: deepseek-flash
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-45}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      JEV: ${JEV:-}
+      GEMINI_API_KEYS: ${GEMINI_API_KEYS:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_API_KEY_1: ${GEMINI_API_KEY_1:-}
+      GEMINI_API_KEY_2: ${GEMINI_API_KEY_2:-}
+      GEMINI_API_KEY_3: ${GEMINI_API_KEY_3:-}
+      GEMINI_API_KEY_4: ${GEMINI_API_KEY_4:-}
+      GEMINI_API_KEY_5: ${GEMINI_API_KEY_5:-}
+      # Audio: Groq Whisper; el archivo se procesa en memoria.
+      STT_PROVIDER: ${STT_PROVIDER:-groq}
+      STT_BASE_URL: ${STT_BASE_URL:-}
+      STT_API_KEY: ${STT_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      STT_MODEL: ${STT_MODEL:-whisper-large-v3-turbo}
+      STT_TIMEOUT_SECONDS: ${STT_TIMEOUT_SECONDS:-60}
+      STT_MAX_AUDIO_MB: ${STT_MAX_AUDIO_MB:-25}
+    volumes:
+      - ./.agents/skills/bibliotecario-datos/contracts:/contracts:ro
+      - ./apps/widget:/widget:ro
+      - ./data/activaqr:/app/local-activaqr:ro
+      - ./products/activaqr/contacto-digital/evaluation:/evaluation:ro
+      - ./products/activaqr/contacto-digital/knowledge:/knowledge:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # Herramienta de migraciones SQL (solo se ejecuta bajo demanda, no queda corriendo)
+  # Ejemplo: docker compose --env-file .env --profile tools run --rm migrate up
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2
+    profiles: ["tools"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-all_admin}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-all_local}?sslmode=disable
+      DBMATE_MIGRATIONS_DIR: /db/migrations
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+
+volumes:
+  all_pgdata:
+    name: all_pgdata

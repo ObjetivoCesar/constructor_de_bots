@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/write_response.json",
+  "contract_name": "write_response",
+  "title": "ALL bibliotecario-datos write_response contract",
+  "description": "Respuesta cerrada de escritura v0.1.0 (ACCEPT | REJECT). Incluye intent y witness_id obligatorio en correcciones; retryable: true solo en DB_TIMEOUT. PENDING_APPROVAL queda fuera de v0.1.0 hasta crear entidad approval_request.",
+  "version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "trace_id",
+    "intent",
+    "is_update",
+    "status",
+    "rejection_codes",
+    "residual_risks",
+    "persisted_record_id",
+    "witness_id",
+    "idempotent_replay",
+    "retryable",
+    "recorded_at"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "common_defs.json#/$defs/contract_version" },
+    "request_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "trace_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "create_conversation",
+        "append_conversation_turn",
+        "append_extracted_fact",
+        "create_or_update_product_dossier",
+        "append_execution_trace",
+        "append_system_log",
+        "register_escalation_alert",
+        "apply_correction_with_witness"
+      ]
+    },
+    "is_update": {
+      "type": ["boolean", "null"],
+      "description": "Booleano obligatorio en create_or_update_product_dossier; null en los demas intents."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["ACCEPT", "REJECT"]
+    },
+    "rejection_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common_defs.json#/$defs/gate_error_code" }
+    },
+    "residual_risks": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "TENTATIVE_FACT_NOT_ACTIONABLE",
+          "ESCALATION_PENDING_HUMAN_REVIEW",
+          "UNAPPROVED_MEDIA_REFERENCED",
+          "RETRY_ATTEMPT_RECORDED"
+        ]
+      }
+    },
+    "persisted_record_id": {
+      "oneOf": [
+        { "$ref": "common_defs.json#/$defs/uuid" },
+        { "type": "null" }
+      ]
+    },
+    "witness_id": {
+      "oneOf": [
+        { "$ref": "common_defs.json#/$defs/uuid" },
+        { "type": "null" }
+      ]
+    },
+    "idempotent_replay": { "type": "boolean" },
+    "retryable": { "type": "boolean" },
+    "recorded_at": { "$ref": "common_defs.json#/$defs/iso_datetime" }
+  },
+  "allOf": [
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "status": { "const": "ACCEPT" },
+            "rejection_codes": { "maxItems": 0 },
+            "persisted_record_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "retryable": { "const": false }
+          }
+        },
+        {
+          "properties": {
+            "status": { "const": "REJECT" },
+            "rejection_codes": { "minItems": 1 },
+            "persisted_record_id": { "type": "null" },
+            "witness_id": { "type": "null" },
+            "idempotent_replay": { "const": false }
+          }
+        }
+      ]
+    },
+    {
+      "if": {
+        "properties": { "intent": { "const": "create_or_update_product_dossier" } }
+      },
+      "then": {
+        "properties": { "is_update": { "type": "boolean" } }
+      },
+      "else": {
+        "properties": { "is_update": { "type": "null" } }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": { "const": "ACCEPT" },
+          "intent": { "const": "apply_correction_with_witness" }
+        }
+      },
+      "then": {
+        "properties": {
+          "witness_id": { "$ref": "common_defs.json#/$defs/uuid" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": { "const": "ACCEPT" },
+          "intent": { "const": "create_or_update_product_dossier" },
+          "is_update": { "const": true }
+        }
+      },
+      "then": {
+        "properties": {
+          "witness_id": { "$ref": "common_defs.json#/$defs/uuid" }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "retryable": { "const": true } }
+      },
+      "then": {
+        "properties": {
+          "status": { "const": "REJECT" },
+          "rejection_codes": {
+            "minItems": 1,
+            "maxItems": 1,
+            "items": { "const": "DB_TIMEOUT" }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "status": { "const": "REJECT" } }
+      },
+      "then": {
+        "properties": {
+          "residual_risks": {
+            "items": { "const": "RETRY_ATTEMPT_RECORDED" }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://all.local/schemas/bibliotecario-datos/0.1.0/write_request.json",
+  "contract_name": "write_request",
+  "title": "ALL bibliotecario-datos write_request contract",
+  "description": "Puerta unica de escritura y correccion (ADR-015, ADR-018). Idempotente via request_id + request_hash canonico. Payload y roles cerrados por rama via oneOf.",
+  "version": "0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "request_hash",
+    "trusted_scope",
+    "trace_meta",
+    "intent",
+    "payload",
+    "correction_witness"
+  ],
+  "properties": {
+    "contract_version": { "$ref": "common_defs.json#/$defs/contract_version" },
+    "request_id": { "$ref": "common_defs.json#/$defs/uuid" },
+    "request_hash": {
+      "description": "SHA-256 hex del JSON canonico UTF-8 (claves ordenadas) de {intent, trusted_scope, payload, correction_witness}.",
+      "$ref": "common_defs.json#/$defs/sha256_hex"
+    },
+    "trusted_scope": { "$ref": "common_defs.json#/$defs/trusted_scope" },
+    "trace_meta": { "$ref": "common_defs.json#/$defs/trace_meta" },
+    "intent": {
+      "type": "string",
+      "enum": [
+        "create_conversation",
+        "append_conversation_turn",
+        "append_extracted_fact",
+        "create_or_update_product_dossier",
+        "append_execution_trace",
+        "append_system_log",
+        "register_escalation_alert",
+        "apply_correction_with_witness"
+      ]
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "correction_witness": {
+      "oneOf": [
+        { "$ref": "correction_witness.json" },
+        { "type": "null" }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "intent": { "const": "create_conversation" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["BOT_PUBLICO", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contact_id"],
+          "properties": {
+            "contact_id": { "$ref": "common_defs.json#/$defs/uuid" }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "append_conversation_turn" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["BOT_PUBLICO", "SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["conversation_id", "client_turn_id", "role", "raw_text"],
+          "properties": {
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "client_turn_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^\\S+$"
+            },
+            "role": { "type": "string", "enum": ["user", "assistant", "system"] },
+            "raw_text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "payload": { "properties": { "role": { "const": "system" } } } } },
+          "then": {
+            "properties": {
+              "trusted_scope": {
+                "properties": { "actor_role": { "enum": ["SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "intent": { "const": "append_extracted_fact" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["BOT_PUBLICO", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["conversation_id", "turn_id", "fact_field", "source_quote", "epistemic_status"],
+          "properties": {
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "turn_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "fact_field": { "$ref": "common_defs.json#/$defs/typed_field" },
+            "source_quote": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            },
+            "epistemic_status": { "$ref": "common_defs.json#/$defs/epistemic_status" }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "payload": { "properties": { "epistemic_status": { "const": "corrected_by_admin" } } } } },
+          "then": {
+            "properties": {
+              "trusted_scope": {
+                "properties": { "actor_role": { "const": "ADMIN_DIAGNOSTICS" } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "intent": { "const": "create_or_update_product_dossier" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["BOT_PUBLICO", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["contact_id", "is_update", "dossier_fields"],
+          "properties": {
+            "contact_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "is_update": { "type": "boolean" },
+            "dossier_fields": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "uniqueItems": true,
+              "items": { "$ref": "common_defs.json#/$defs/typed_field" }
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "payload": { "properties": { "is_update": { "const": true } } } } },
+          "then": {
+            "properties": {
+              "correction_witness": {
+                "allOf": [
+                  { "$ref": "correction_witness.json" },
+                  { "properties": { "entity_key": { "const": "product_dossier" } } }
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": { "correction_witness": { "type": "null" } }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "trusted_scope": { "properties": { "actor_role": { "const": "BOT_PUBLICO" } } },
+              "payload": { "properties": { "is_update": { "const": true } } }
+            }
+          },
+          "then": {
+            "properties": {
+              "correction_witness": {
+                "properties": { "authorized_role": { "const": "BOT_PUBLICO" } }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "trusted_scope": { "properties": { "actor_role": { "const": "ADMIN_DIAGNOSTICS" } } },
+              "payload": { "properties": { "is_update": { "const": true } } }
+            }
+          },
+          "then": {
+            "properties": {
+              "correction_witness": {
+                "properties": { "authorized_role": { "const": "ADMIN_DIAGNOSTICS" } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "intent": { "const": "append_execution_trace" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["event_id", "component", "event_type", "trace_status", "started_at", "ended_at", "duration_ms", "safe_summary"],
+          "properties": {
+            "event_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "component": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,50}$" },
+            "event_type": { "type": "string", "pattern": "^[a-z][a-z0-9_.]{1,60}$" },
+            "trace_status": { "$ref": "common_defs.json#/$defs/trace_status" },
+            "started_at": { "$ref": "common_defs.json#/$defs/iso_datetime" },
+            "ended_at": {
+              "oneOf": [
+                { "$ref": "common_defs.json#/$defs/iso_datetime" },
+                { "type": "null" }
+              ]
+            },
+            "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
+            "safe_summary": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": { "trace_status": { "enum": ["succeeded", "failed", "skipped"] } }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": {
+                  "ended_at": { "$ref": "common_defs.json#/$defs/iso_datetime" },
+                  "duration_ms": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "intent": { "const": "append_system_log" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["log_level", "log_code", "log_message"],
+          "properties": {
+            "log_level": { "type": "string", "enum": ["INFO", "WARNING", "ERROR", "CRITICAL"] },
+            "log_code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,59}$" },
+            "log_message": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 1000,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "payload": {
+                "properties": { "log_level": { "enum": ["WARNING", "ERROR", "CRITICAL"] } }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": { "log_code": { "$ref": "common_defs.json#/$defs/gate_error_code" } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "properties": {
+        "intent": { "const": "register_escalation_alert" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "enum": ["BOT_PUBLICO", "SYSTEM_TRACER", "ADMIN_DIAGNOSTICS"] }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["conversation_id", "escalation_reason", "user_question_summary"],
+          "properties": {
+            "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" },
+            "escalation_reason": {
+              "type": "string",
+              "enum": ["OUT_OF_PRODUCT_SCOPE", "MISSING_AUTHORIZED_DATA", "HUMAN_REQUESTED"]
+            },
+            "user_question_summary": {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 600,
+              "pattern": "[\\s\\S]*\\S[\\s\\S]*"
+            }
+          }
+        },
+        "correction_witness": { "type": "null" }
+      }
+    },
+    {
+      "properties": {
+        "intent": { "const": "apply_correction_with_witness" },
+        "trusted_scope": {
+          "properties": {
+            "actor_role": { "const": "ADMIN_DIAGNOSTICS" }
+          }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {}
+        },
+        "correction_witness": {
+          "allOf": [
+            { "$ref": "correction_witness.json" },
+            { "properties": { "authorized_role": { "const": "ADMIN_DIAGNOSTICS" } } }
+          ]
+        }
+      }
+    }
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "trusted_scope": {
+            "properties": { "actor_role": { "const": "BOT_PUBLICO" } }
+          },
+          "intent": {
+            "not": { "const": "create_conversation" }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "trace_meta": {
+            "properties": {
+              "conversation_id": { "$ref": "common_defs.json#/$defs/uuid" }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,386 @@
+[
+  {
+    "id": "flujo",
+    "label": "Flujo",
+    "type": "choice",
+    "instructions": "¿Qué gestión pide ahora a ActivaQR? Prioriza el problema vigente sobre la compra pasada o interés adicional. Una oferta a la empresa es administrativa. El interés en vender ActivaQR es comercial.",
+    "criteria": {
+      "comercial": "precio, información, objeción, compra, proforma, explorar solución o distribución",
+      "seguimiento": "retomar o aplazar atención o pedir estado de un trámite previo",
+      "soporte": "fallo real o ayuda operativa al usar el producto o venderlo",
+      "administracion": "agenda, invitación, recado, proveedor, factura, datos corporativos",
+      "directo": "cortesía sola, destinatario equivocado, consulta a otro comercio o intención confusa"
+    }
+  },
+  {
+    "id": "producto",
+    "label": "Producto",
+    "type": "choice",
+    "instructions": "¿Qué producto identifica la necesidad actual? No lo deduzcas por oficio, precio, escaneo o QR genérico. Usa el informe solo si sigue el asunto.",
+    "criteria": {
+      "digital": "Contacto Digital, guardar un contacto en agenda o vCard",
+      "business": "Contacto Business, vitrina móvil con portada o promociones editables",
+      "catalogo": "Business + Catálogo, menú o lista de artículos y pedidos",
+      "web": "Sitio Web Completo, dominio propio o SEO",
+      "otro": "Auditoría, Estados o Blindaje de ActivaQR",
+      "indeterminado": "ninguno, insuficiente o varios posibles"
+    }
+  },
+  {
+    "id": "problema",
+    "label": "Problema",
+    "type": "choice",
+    "instructions": "¿Reporta un problema actual de uso, entrega, cobro o servicio de ActivaQR? Excluye dudas hipotéticas, dificultades de su negocio y objeciones de precio.",
+    "criteria": {
+      "si": "incidencia real",
+      "no": "sin incidencia reportada"
+    }
+  },
+  {
+    "id": "sentido",
+    "label": "Quién ofrece qué a quién",
+    "type": "choice",
+    "instructions": "¿Quién hace la oferta y a quién? No atribuyas una compra al que nos ofrece sus servicios.",
+    "criteria": {
+      "busca": "busca o evalúa una solución de ActivaQR",
+      "vende": "quiere comercializar ActivaQR",
+      "ofrece": "ofrece productos o servicios a ActivaQR",
+      "alianza": "propone colaboración",
+      "invita": "invita a participar",
+      "ninguna": "sin oferta o consulta a tercero"
+    }
+  },
+  {
+    "id": "agenda",
+    "label": "Agenda",
+    "type": "choice",
+    "instructions": "¿Qué pide sobre una cita o llamada? No infieras cita por simple interés.",
+    "criteria": {
+      "consulta": "precio o condiciones de reunión",
+      "cita": "solicita reunión",
+      "llamada": "pide llamada",
+      "invitacion": "invita a evento",
+      "confirma": "confirma cita",
+      "cambia": "reprograma",
+      "cancela": "cancela cita",
+      "estado": "consulta cita existente",
+      "ninguna": "no hay gestión de agenda"
+    }
+  },
+  {
+    "id": "limite",
+    "label": "Límite de contacto",
+    "type": "choice",
+    "instructions": "¿Pone un límite al contacto comercial? Distingue una pausa de una negativa definitiva.",
+    "criteria": {
+      "ocupado": "ocupado ahora",
+      "despues": "pide retomar más tarde",
+      "rechaza": "rechaza solo esta gestión",
+      "no_contactar": "pide detener futuros contactos",
+      "ninguno": "sin límite"
+    }
+  },
+  {
+    "id": "finalidad",
+    "label": "Finalidad comercial",
+    "type": "choice",
+    "instructions": "Si evalúa una solución, ¿para quién o para qué la busca? Una sola sucursal o un local propio son uso propio. Un oficio solo no acredita compra.",
+    "criteria": {
+      "propio": "para sí o su negocio",
+      "equipo": "varios integrantes o sedes",
+      "comision": "vender por comisión",
+      "reventa": "compra anticipada para revender",
+      "asociado": "exhibir QR de referencia",
+      "indeterminado": "finalidad sin precisar",
+      "no_aplica": "sin necesidad comercial"
+    }
+  },
+  {
+    "id": "compra",
+    "label": "Compra inmediata",
+    "type": "choice",
+    "instructions": "¿Solicita iniciar una compra ahora?",
+    "criteria": {
+      "si": "si",
+      "no": "no"
+    }
+  },
+  {
+    "id": "encaje",
+    "label": "Encaje",
+    "type": "choice",
+    "instructions": "¿Se refiere a guardar contactos, vitrina, catálogo o sitio web, o una necesidad distinta?",
+    "criteria": {
+      "cubierta": "cubierta",
+      "adicional": "adicional",
+      "indeterminado": "indeterminado"
+    }
+  },
+  {
+    "id": "molestia",
+    "label": "Molestia",
+    "type": "choice",
+    "instructions": "¿Expresa disgusto por el servicio recibido?",
+    "criteria": {
+      "si": "si",
+      "no": "no"
+    }
+  },
+  {
+    "id": "etapa",
+    "label": "Etapa comercial",
+    "type": "choice",
+    "instructions": "¿Qué paso de compra plantea?",
+    "criteria": {
+      "explorar": "explorar",
+      "comparar": "comparar",
+      "cotizar": "cotizar",
+      "contratar": "contratar",
+      "completar_ficha": "completar ficha",
+      "renovar": "renovar",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "retomar",
+    "label": "Seguimiento",
+    "type": "choice",
+    "instructions": "¿Qué pide sobre una gestión previa?",
+    "criteria": {
+      "retomar": "retomar",
+      "aplazar": "aplazar",
+      "consultar_estado": "consultar estado",
+      "cancelar": "cancelar",
+      "no_contactar": "no contactar",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "rol",
+    "label": "Rol de soporte",
+    "type": "choice",
+    "instructions": "¿En qué calidad pide ayuda operativa?",
+    "criteria": {
+      "cliente": "cliente",
+      "vendedor": "vendedor",
+      "distribuidor": "distribuidor",
+      "comercio_asociado": "comercio asociado",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "incidencia",
+    "label": "Soporte al cliente",
+    "type": "choice",
+    "instructions": "¿Qué tipo de dificultad real tiene el cliente?",
+    "criteria": {
+      "entrega": "entrega",
+      "edicion": "edicion",
+      "acceso": "acceso",
+      "funcionamiento": "funcionamiento",
+      "pago": "pago",
+      "renovacion": "renovacion",
+      "saldo": "saldo",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "vendedores",
+    "label": "Soporte a vendedores",
+    "type": "choice",
+    "instructions": "¿Qué ayuda necesita quien ya comercializa la solución?",
+    "criteria": {
+      "comisiones": "comisiones",
+      "panel": "panel",
+      "activacion": "activacion",
+      "registro": "registro",
+      "atribucion": "atribucion",
+      "como_vender": "como vender",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "tramite",
+    "label": "Administración",
+    "type": "choice",
+    "instructions": "¿Qué gestión administrativa plantea?",
+    "criteria": {
+      "agenda": "agenda",
+      "invitacion": "invitacion",
+      "recado": "recado",
+      "proveedor": "proveedor",
+      "factura": "factura",
+      "privacidad": "privacidad",
+      "reclamo": "reclamo",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "directo",
+    "label": "Atención directa",
+    "type": "choice",
+    "instructions": "¿Qué expresa si no hay otra gestión?",
+    "criteria": {
+      "saludo": "saludo",
+      "halago": "halago",
+      "despedida": "despedida",
+      "insulto": "insulto",
+      "negocio_tercero": "negocio tercero",
+      "equivocado": "equivocado",
+      "confuso": "confuso",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "destino",
+    "label": "Destinatario",
+    "type": "choice",
+    "instructions": "¿A quién dirige la petición?",
+    "criteria": {
+      "empresa": "empresa",
+      "direccion": "direccion",
+      "tecnologia": "tecnologia",
+      "otra_persona": "otra persona",
+      "comercio_del_qr": "comercio del qr",
+      "tercero": "tercero",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "humano",
+    "label": "Intervención humana",
+    "type": "choice",
+    "instructions": "¿Solicita expresamente atención de una persona?",
+    "criteria": {
+      "hablar": "hablar",
+      "recado": "recado",
+      "decision": "decision",
+      "ninguna": "ninguna",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "relacion",
+    "label": "Relación con el turno previo",
+    "type": "choice",
+    "instructions": "¿Cómo se relaciona con el informe?",
+    "criteria": {
+      "inicia": "inicia",
+      "continua": "continua",
+      "responde": "responde",
+      "corrige": "corrige",
+      "retira": "retira",
+      "cambia": "cambia",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "segunda",
+    "label": "Segunda gestión",
+    "type": "choice",
+    "instructions": "¿Hay una gestión adicional independiente de otro departamento? Precio y requisitos son la misma gestión.",
+    "criteria": {
+      "comercial": "comercial",
+      "seguimiento": "seguimiento",
+      "soporte": "soporte",
+      "administracion": "administracion",
+      "varias": "varias",
+      "ninguna": "ninguna",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "actividad",
+    "label": "Actividad declarada",
+    "type": "choice",
+    "instructions": "¿Qué actividad declara ejercer?",
+    "criteria": {
+      "profesional": "profesional",
+      "comercio": "comercio",
+      "alimentacion": "alimentacion",
+      "servicios": "servicios",
+      "organizacion": "organizacion",
+      "otra": "otra",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "objetivo",
+    "label": "Resultado deseado",
+    "type": "choice",
+    "instructions": "¿Qué espera que haga su público?",
+    "criteria": {
+      "guardar_contacto": "guardar contacto",
+      "reconocer_marca": "reconocer marca",
+      "ver_promocion": "ver promocion",
+      "elegir_productos": "elegir productos",
+      "pedir": "pedir",
+      "visitar_sitio": "visitar sitio",
+      "varios": "varios",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "dolor",
+    "label": "Dificultad comercial",
+    "type": "choice",
+    "instructions": "¿Qué dificultad comercial propia menciona?",
+    "criteria": {
+      "no_lo_encuentran": "no lo encuentran",
+      "confusion": "confusion",
+      "informacion_desactualizada": "informacion desactualizada",
+      "repeticion": "repeticion",
+      "pedidos_perdidos": "pedidos perdidos",
+      "otra": "otra",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "objecion",
+    "label": "Objeción",
+    "type": "choice",
+    "instructions": "¿Qué frena su decisión?",
+    "criteria": {
+      "precio": "precio",
+      "ya_tiene_qr": "ya tiene qr",
+      "ya_tiene_redes": "ya tiene redes",
+      "utilidad": "utilidad",
+      "tecnologia": "tecnologia",
+      "plazo": "plazo",
+      "otra": "otra",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  },
+  {
+    "id": "fidelizacion",
+    "label": "Finalidad del seguimiento",
+    "type": "choice",
+    "instructions": "¿Qué objetivo de relación posterior expresa?",
+    "criteria": {
+      "retomar_venta": "retomar venta",
+      "primer_uso": "primer uso",
+      "friccion": "friccion",
+      "satisfaccion": "satisfaccion",
+      "renovacion": "renovacion",
+      "ampliacion": "ampliacion",
+      "recomendacion": "recomendacion",
+      "no_aplica": "no hay ese asunto",
+      "indeterminado": "falta evidencia"
+    }
+  }
+]

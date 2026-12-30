@@ -1,0 +1,22 @@
+flowchart TD
+ A["Mensaje original + informe con autores y última pregunta + ficha disponible<br/>Fecha y hora actuales y del mensaje anterior con zona horaria"] --> J["Jev · Seis preguntas"]
+ J --> B["Propuesta por pregunta · Elección + alternativa más probable si existe<br/>Probabilidades y confianza por separado"]
+ A --> L["3 · LLM interpreta mensaje, historial, ficha y opciones<br/>Pondera tiempo, tema y referencias sin umbral fijo"]
+ B --> L
+ L --> C["01 Comercial · Producto y FAQ autorizadas"] --> RC["Redactor Comercial"]
+ L --> S["03A Soporte de servicios"] --> RT["Redactor Tecnológico"]
+ L --> V["03B Soporte de ventas"] --> RT
+ L --> T["04 Seguimiento"] --> RA["Redactor Administrativo"]
+ L --> M["05 Administración"] --> RA
+ L -.-> O["02 Oportunidades · Puede coexistir con otra gestión<br/>Borrador de revisión para César si procede, sin envío"]
+ L --> X["Saludo o aclaración breve si corresponde"]
+ RC --> R["Alejandra · Una respuesta visible"]
+ RT --> R
+ RA --> R
+ X --> R
+ R --> D["Registro temporal del turno con autores y horas"]
+ D --> H["Historiador · Asunto, pregunta literal, opciones ordenadas, correcciones y pendientes"]
+ H --> N["Nuevo mensaje"] --> A
+ style L fill:#123e70,color:#fff
+ style O fill:#fff3dc,stroke:#dba64d
+ style J fill:#dbf5ef,stroke:#56b49e

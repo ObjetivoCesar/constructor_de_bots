@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alejandra · Contacto Digital | ALL</title>
+<link rel="icon" href="all.jpg">
+<link rel="stylesheet" href="memoria.css?v=ab2">
+<link rel="stylesheet" href="pagos.css?v=7">
+<script defer src="memoria.js?v=ab7"></script>
+<script defer src="pagos.js?v=7"></script>
+<header>
+  <img src="all.jpg" alt="ALL">
+  <div><strong>Contacto Digital</strong><small>ActivaQR · Laboratorio local</small></div>
+  <nav><a href="./">Widget y audio</a><a href="jev.html">Laboratorio Jev ↗</a><span id="live">Conectando…</span></nav>
+</header>
+<main>
+  <section id="chat">
+    <div class="bar"><h1>Alejandra</h1><button id="payments" aria-haspopup="dialog">Pedido y pago</button><button id="fresh">＋ Nueva conversación</button></div>
+    <div id="libraries">
+      <strong>Biblioteca · Salud y consultorios</strong>
+      <div><button data-lib="V1" disabled>Usar V1 · Base</button><button data-lib="V2" disabled>Usar V2 · Consultiva</button></div>
+      <small>Al elegir una versión autorizas enviar su ficha comercial a DeepSeek cuando escribas en ese chat.</small>
+    </div>
+    <select id="conversations" aria-label="Retomar conversación"></select>
+    <div id="messages" aria-live="polite"></div>
+    <button id="order-review" hidden>Revisar los datos de mi pedido →</button>
+    <small id="typing" hidden role="status">Alejandra escribiendo<span aria-hidden="true">•••</span></small>
+    <div id="notice" role="status">Abriendo la memoria local…</div>
+    <button id="resume" hidden>Retomar desde el último registro</button>
+    <form><textarea rows="3" required maxlength="20000" placeholder="Escribe a Alejandra…" aria-label="Mensaje"></textarea>
+      <div class="bar"><small>Solo datos ficticios · Mayús + Enter para saltos</small><button id="send" disabled>Enviar</button></div>
+    </form>
+  </section>
+  <section id="path">
+    <div class="bar"><h2>Recorrido</h2><strong id="mode"></strong><select id="turns" aria-label="Turno"></select></div>
+    <button id="signals" hidden></button>
+    <small>Selecciona un paso para ver su evidencia.</small>
+    <div id="steps"></div>
+  </section>
+  <section id="inspector">
+    <div class="bar"><h2>Inspector</h2><small id="selected"></small></div>
+    <div class="tabs">
+      <button data-view="detail">Evidencia</button>
+      <button data-view="tracking">Seguimiento</button>
+      <button data-view="tags">Etiquetas</button>
+      <button data-view="fields">Ficha</button>
+      <button data-view="tables">Tablas</button>
+      <button data-view="prompts">Prompts</button>
+    </div>
+    <article></article>
+  </section>
+</main>
+<dialog id="checkout" aria-labelledby="pay-title">
+  <div class="bar"><strong>ActivaQR · Contacto Digital</strong><button id="pay-close" aria-label="Cerrar">×</button></div>
+  <h2 id="pay-title">¿Cómo prefieres pagar?</h2>
+  <p class="preview-note">Laboratorio · Usa datos ficticios. No realices transferencias.</p>
+  <div id="order-body"></div>
+  <div class="methods" role="group" aria-label="Método de pago">
+    <button data-method="payphone"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg>PayPhone</button>
+    <button data-method="transfer"><svg viewBox="0 0 24 24"><path d="M2 9l10-6 10 6H2zm3 3v6m7-6v6m7-6v6M2 21h20"/></svg>Transferencia</button>
+    <button data-method="paypal"><svg viewBox="0 0 24 24"><path d="M20 10V7H6a3 3 0 010-6h11v6M3 4v14a3 3 0 003 3h14v-5M22 11h-6a2.5 2.5 0 000 5h6z"/></svg>PayPal</button>
+  </div>
+  <p id="pay-state" role="status"></p>
+  <dl id="bank-fields" hidden></dl>
+  <small id="copy-state" role="status"></small>
+  <div id="pay-actions"></div>
+  <footer><a href="instructivo.html" target="_blank" rel="noopener">Abrir instructivo ↗</a></footer>
+</dialog>
+</html>

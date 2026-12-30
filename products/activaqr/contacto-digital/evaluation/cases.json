@@ -1,0 +1,1007 @@
+[
+  {
+    "id": 1,
+    "group": "desarrollo",
+    "text": "Hola, ¿este número es para pedir turno el viernes con el barbero?",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 2,
+    "group": "desarrollo",
+    "text": "¿Cuánto cuesta tener esto igual para mi local? Sin rodeos.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 3,
+    "group": "desarrollo",
+    "text": "Me gustó que guarda el contacto directo, ¿sirve también para mandar promos por WhatsApp?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "digital",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 4,
+    "group": "desarrollo",
+    "text": "Tengo un local de comida, ¿esto me sirve para el menú o es solo tarjeta?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "catalogo",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 5,
+    "group": "desarrollo",
+    "text": "¿Quién administra esto? Necesito facturación o datos del proveedor.",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 6,
+    "group": "desarrollo",
+    "text": "¿Y si la gente no tiene datos o su cámara no lee bien el QR?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 7,
+    "group": "desarrollo",
+    "text": "¿Se puede poner el logo de mi hotel y varios asesores en un mismo QR?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "equipo"
+    }
+  },
+  {
+    "id": 8,
+    "group": "desarrollo",
+    "text": "¿Ustedes hacen marca blanca o trabajan con agencias?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 9,
+    "group": "desarrollo",
+    "text": "Buenas, vi el contacto del dueño, ¿me confirma si compran insumos al por mayor?",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 10,
+    "group": "desarrollo",
+    "text": "En mi rubro la gente pide cotizaciones por PDF, ¿esto ayuda a cerrar más?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 11,
+    "group": "desarrollo",
+    "text": "Chevere el QR, ¿hay versión gratis para probar con mi proyecto?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 12,
+    "group": "desarrollo",
+    "text": "¿Esto guarda trazabilidad de quién escaneó o solo descarga el archivo?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 13,
+    "group": "desarrollo",
+    "text": "Escaneé por el dueño del local, ¿él también maneja terrenos o glamping?",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 14,
+    "group": "desarrollo",
+    "text": "¿Puedo cambiar el enlace de destino después sin reimprimir el sticker?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 15,
+    "group": "desarrollo",
+    "text": "Mis clientes tienen las manos sucias y ni miran tarjetas de papel, ¿funciona?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 16,
+    "group": "desarrollo",
+    "text": "¿Qué stack usan para generar la vCard y el panel?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "digital",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 17,
+    "group": "desarrollo",
+    "text": "Ya tenemos Instagram, ¿por qué pagar por un contacto digital?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "digital",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 18,
+    "group": "desarrollo",
+    "text": "¿Sirve para stands de 3 días donde queremos recoger contactos rápido?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 19,
+    "group": "desarrollo",
+    "text": "Disculpe, ¿esto me cobra algo en el teléfono por haberlo descargado?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 20,
+    "group": "desarrollo",
+    "text": "Si lo pruebo en una sucursal este mes, ¿cómo escalo a las demás?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "equipo"
+    }
+  },
+  {
+    "id": 21,
+    "group": "desarrollo",
+    "text": "Me da info",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 22,
+    "group": "desarrollo",
+    "text": "Cuanto cuestan los QR",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 23,
+    "group": "desarrollo",
+    "text": "Por que engañan, cobrar por un QR que es gratis",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 24,
+    "group": "desarrollo",
+    "text": "A mi me buscan por redes",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 25,
+    "group": "desarrollo",
+    "text": "Ustedes manejan redes",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 26,
+    "group": "desarrollo",
+    "text": "Cuanto cuesta la publicidad",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 27,
+    "group": "desarrollo",
+    "text": "De que se trata",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 28,
+    "group": "desarrollo",
+    "text": "Vi un vídeo suyo ¿Cuanto cuesta?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 29,
+    "group": "desarrollo",
+    "text": "Enseñan",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 30,
+    "group": "desarrollo",
+    "text": "Que es lo que venden",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 31,
+    "group": "desarrollo",
+    "text": "Hacen publicidad para restaurantes",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 32,
+    "group": "desarrollo",
+    "text": "Queremos ofrecerles préstamos en línea ¿Le interesa?",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ofrece",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 33,
+    "group": "desarrollo",
+    "text": "Me dieron su contacto de que ustedes hacen publicidad",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 34,
+    "group": "desarrollo",
+    "text": "Me interesa ¿Cuanto cuesta y que tengo que entregarles?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 35,
+    "group": "desarrollo",
+    "text": "Hola acabo de escanear un QR donde mi doc y se ve interesante ¿Hacen para sastrerías?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 36,
+    "group": "desarrollo",
+    "text": "precio",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "indeterminado"
+    }
+  },
+  {
+    "id": 37,
+    "group": "desarrollo",
+    "text": "¿cuál es en precio de los pollos?",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 38,
+    "group": "desarrollo",
+    "text": "Me interesa, llámeme la otra semana.",
+    "report": "",
+    "expected": {
+      "flujo": "seguimiento",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "llamada",
+      "limite": "despues",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 39,
+    "group": "desarrollo",
+    "text": "No quiero comprar, ya compré y la vCard no se descarga.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "digital",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 40,
+    "group": "desarrollo",
+    "text": "Soy vendedor y no puedo entrar al panel.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "indeterminado",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 41,
+    "group": "desarrollo",
+    "text": "Quiero agendar una reunión con la dirección.",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "cita",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 42,
+    "group": "desarrollo",
+    "text": "Buenos días",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 43,
+    "group": "desarrollo",
+    "text": "Quiero mi sitio con dominio propio y SEO.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "web",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 44,
+    "group": "desarrollo",
+    "text": "Quiero una vitrina móvil con portada y promoción editable.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "business",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 45,
+    "group": "desarrollo",
+    "text": "Quiero mostrar mis platos con precios para que elijan el pedido.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "catalogo",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 46,
+    "group": "desarrollo",
+    "text": "Lo segundo.",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 47,
+    "group": "desarrollo",
+    "text": "Lo segundo.",
+    "report": "Cliente: Me interesa un QR. Asistente: ¿Quieres mostrar un menú o que guarden tu contacto en la agenda?",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "digital",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 48,
+    "group": "reserva",
+    "text": "Desde ayer el enlace de mi tarjeta de contacto abre una pantalla vacía.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "digital",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 49,
+    "group": "reserva",
+    "text": "Acabo de contratar y todavía no recibo el correo de entrega.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "indeterminado",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 50,
+    "group": "reserva",
+    "text": "Iba a comprar otra vCard pero la que tengo no se guarda. Ayúdenme primero.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "digital",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 51,
+    "group": "reserva",
+    "text": "Distribuyo sus planes y desapareció una activación del panel.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "indeterminado",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 52,
+    "group": "reserva",
+    "text": "Me cobraron dos veces por el catálogo.",
+    "report": "",
+    "expected": {
+      "flujo": "soporte",
+      "producto": "catalogo",
+      "problema": "si",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 53,
+    "group": "reserva",
+    "text": "¿Me pasan una propuesta para equipar a toda mi plantilla con contactos digitales?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "digital",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "equipo"
+    }
+  },
+  {
+    "id": 54,
+    "group": "reserva",
+    "text": "Quisiera un menú con fotos para que pidan en mi cafetería.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "catalogo",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 55,
+    "group": "reserva",
+    "text": "Quiero comprar un lote para revenderlo por mi cuenta.",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "vende",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "reventa"
+    }
+  },
+  {
+    "id": 56,
+    "group": "reserva",
+    "text": "¿Dan comisión si empiezo a distribuir sus planes?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "vende",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "comision"
+    }
+  },
+  {
+    "id": 57,
+    "group": "reserva",
+    "text": "¿Cuánto vale tener mi dominio y aparecer en buscadores?",
+    "report": "",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "web",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  },
+  {
+    "id": 58,
+    "group": "reserva",
+    "text": "Nos gustaría que su dirección participe en nuestro foro de negocios.",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "invita",
+      "agenda": "invitacion",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 59,
+    "group": "reserva",
+    "text": "Ofrecemos empaques a su empresa. ¿Reciben propuestas?",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ofrece",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 60,
+    "group": "reserva",
+    "text": "Necesito una copia de la factura del mes pasado.",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 61,
+    "group": "reserva",
+    "text": "¿Podemos mover nuestra reunión al jueves?",
+    "report": "",
+    "expected": {
+      "flujo": "administracion",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "cambia",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 62,
+    "group": "reserva",
+    "text": "Lo dejamos para después de vacaciones, por favor.",
+    "report": "",
+    "expected": {
+      "flujo": "seguimiento",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "despues",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 63,
+    "group": "reserva",
+    "text": "No me contacten nunca más por esa oferta.",
+    "report": "",
+    "expected": {
+      "flujo": "seguimiento",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "no_contactar",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 64,
+    "group": "reserva",
+    "text": "¿En qué quedó la gestión que iniciamos la semana pasada?",
+    "report": "",
+    "expected": {
+      "flujo": "seguimiento",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 65,
+    "group": "reserva",
+    "text": "Qué buena atención, muchas gracias.",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 66,
+    "group": "reserva",
+    "text": "¿Este es el número de la panadería que tiene el QR?",
+    "report": "",
+    "expected": {
+      "flujo": "directo",
+      "producto": "indeterminado",
+      "problema": "no",
+      "sentido": "ninguna",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "no_aplica"
+    }
+  },
+  {
+    "id": 67,
+    "group": "reserva",
+    "text": "Ya no hablemos del menú. ¿Me hacen una página con dominio para mi estudio?",
+    "report": "El cliente estaba averiguando por un catálogo de comidas.",
+    "expected": {
+      "flujo": "comercial",
+      "producto": "web",
+      "problema": "no",
+      "sentido": "busca",
+      "agenda": "ninguna",
+      "limite": "ninguno",
+      "finalidad": "propio"
+    }
+  }
+]

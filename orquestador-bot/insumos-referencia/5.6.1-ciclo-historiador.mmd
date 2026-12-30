@@ -1,0 +1,27 @@
+flowchart TD
+ I["Informe anterior o vacío"] --> P["Preparar mensaje, informe y ficha por separado<br/>Fecha y hora actuales y del mensaje anterior"]
+ F["Ficha disponible"] --> P
+ N["Nuevo mensaje original"] --> P
+ P --> J["Jev · Seis preguntas"]
+ P --> C["Contexto para el LLM"]
+ J -->|"Dos opciones · criterio pendiente"| L["LLM · Interpretar la necesidad según tiempo, tema y referencias"]
+ C --> L
+ L --> A["01 Comercial"] --> RC["Redactor Comercial"]
+ L --> B["03A Soporte de servicios"] --> RT["Redactor Tecnológico"]
+ L --> V["03B Soporte de ventas"] --> RT
+ L --> S["04 Seguimiento"] --> RA["Redactor Administrativo"]
+ L --> D["05 Administración"] --> RA
+ L --> X["Atención directa · Saludo o aclaración"]
+ L -.-> O["02 Oportunidades · Compatible con otro flujo"] -.-> Z["Borrador para revisión de César si procede"]
+ RC --> R["Respuesta única de Alejandra"]
+ RT --> R
+ RA --> R
+ X --> R
+ R --> H["Historial temporal · Mensaje y respuesta mostrada con autores y horas"]
+ H --> T["Historiador · Asunto, autores, pregunta literal, opciones en orden, correcciones y pendientes"]
+ T --> I
+ H --> E["Esperar al cliente"] --> N
+ classDef memoria fill:#dcf6ef,stroke:#008170,color:#006357
+ class T,I memoria
+ classDef voz fill:#195ba9,color:#fff
+ class RC,RT,RA,R,L voz
