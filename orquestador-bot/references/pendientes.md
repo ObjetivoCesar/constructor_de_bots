@@ -216,6 +216,7 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
 - [ ] Sesión 29 · Confirmar si `/root/crm-reyes` en VPS recibe webhooks reales de Meta (de ser así, replicar las 3 variables `CONSTRUCTOR_BOTS_HANDOFF_*` en su `.env`).
 - [ ] Sesión 29 · Actualizar aviso de privacidad para cubrir Google Contacts y el traspaso teléfono/nombre a `constructor_de_bots`.
 - [ ] Sesión 30 · Próxima sesión (prioridad indicada por César): construir/conectar la vista pública del **widget** (`GET /api/v1/handoffs/session`, saludo contextual sin PII). César reporta al cierre que el flujo quedó funcionando excelente. Opcional: aplicar en `Vista-WhatsApp.html` los 4 textos cortos y botones distintos propuestos en `SESION-2026-12-29-30.md`.
+- [ ] Sesión 31 · Verificar tras despliegue en Vercel de CRM V2 (`5264774`) que al escanear un QR (`Contacto:<slug>`) llegue primero `.vcf` + texto (👇) y 3 s después el video tutorial.
 
 - [ ] Sesión 31 · Revisar con César chat-v01 y pago-v01. Primer paso propuesto tras su aprobación, apertura del widget público desde el loader. Cobro pausado.
 
@@ -288,3 +289,46 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
 
 ## Sesión 51 · 2026-12-30 · Ficha de Contacto Digital
 - [ ] Sesión 50 parcialmente resuelta. César debe probar la ficha. Confirmar con Abel extras en payments/chat/create y canal privado para comprobantes. Seguimiento actual solo en pestaña. Sin despliegue. Para soporte futuro, solicitar a ActivaQR la edición autorizada y devolver la vCard actualizada.
+
+## Sesión 52 · 2026-12-30 · Diagnóstico del despliegue
+- [ ] Confirmar permisos y finalización del paso 5 para 2cec390. No omitir la sincronización de permisos en el reintento.
+
+## Sesión 53 · 2026-12-30 · Revisión de conversación
+- [ ] Verificar retorno de transferencia, método e importe, factura, correo público y prueba aislada de guardado. El SSH de sesión 52 terminó, evitar relanzar solo por la captura inicial.
+
+## Sesión 54 · 2026-12-30 · Prueba real con datos ficticios
+- [ ] Separar correo privado y público hasta la emisión, sincronizar Alejandra con estado del logo y extras, verificar resumen previo al pago y retorno de transferencia.
+
+## Sesión 55 · 2026-12-31 · Correo y PayPal
+- [ ] Confirmar PayPal Sandbox y entrega posterior a la verificación, soporte de correo privado en ActivaQR, error 503 en el turno anterior y revisión personal de la migración 000011 y del selector de correo.
+
+## Sesión 56 · 2026-12-31 · Actividad QR y autoridad de datos
+- [ ] César revisa la [propuesta para Abel](../insumos-referencia/PROPUESTA-QR-DATOS-ABEL.md). Antes de cambios de esquema, identificar en ensayo aislado qué URL se imprime y qué evidencia queda para cada titular. Sin autorización de integración.
+
+## Sesión 57 · 2026-12-31 · Empresa, canal y seguimiento
+- [ ] Sustituye el diagnóstico de apertura web de sesión 56 para este flujo. Revisar la [prueba sintética de aislamiento y recurrencia](../insumos-referencia/EMPRESA-CANAL-SEGUIMIENTO-57.md) y aclarar despliegue, finalidad y permisos antes de explotar el historial. Sin ejecución autorizada.
+
+## Sesión 58 · 2026-12-31 · Interpretación verificable y datos de ActivaQR
+- [ ] Revisar con César el [encargo a Abel](../insumos-referencia/ABEL-ACTIVAQR-BIBLIOTECARIO-58.md). Verificar en ensayo aislado la separación antes de escribir contactos. Quedan por definir edición de foto, política de impago en ActivaQR y consulta privada con permisos en Astra Comercial. Sin despliegue.
+- [x] Cierre 58. Comprobados el acceso a la visión, la aplicación de la sección 13 y los enlaces a los documentos 57 y 58 desde la skill oficial.
+
+## Sesión 59 · 2026-12-31 · Reporte de integración de Abel
+- [x] Sesión 59 · Solicitud enviada a Abel de contratos completos, UUID/connection_id y documentos; respondió con el contrato v1, OpenAPI, ámbitos y guías en el commit b0ae09a.
+- [ ] Sesión 59 · Revisar con César el [mapeo ALL ↔ ActivaQR](../insumos-referencia/MAPEO-ALL-ACTIVAQR-B0AE09A.md) y enviar a Abel los tres bloqueos: representación/recuperación de todos los campos de ficha y semántica de finalidad/titular; reserva de card_reference/slug antes del pago; idempotencia de PUT dossiers. También confirmar reenvío de correo fallido y limpieza de la prueba con send_email:false. Sin implementación ni llamadas externas.
+- [ ] Sesión 59 · Prioridad sustituida por [plan de cliente único](../insumos-referencia/PLAN-HITOS-ALL-ACTIVAQR-CLIENTE-UNICO.md): César debe confirmar que registraya_cd_contacts ampliada será la fila única del cliente y registraya_vcard_registros quedará solo para la tarjeta emitida. Después se pedirá a Abel actualización parcial de contacto, relectura en conversación y bot-create por contact_id. H0 read-only completado; H1–H6 pendientes. Sin escrituras ni cambios de código.
+- [ ] Sesión 59 · Confirmar lista final de columnas nuevas para registraya_cd_contacts, incluida ocupacion si corresponde. César precisó que ampliar = ADD COLUMN, sin reutilizar columnas existentes ni profile_json. Enviar a Abel la migración aditiva propuesta y las pruebas de compatibilidad/contrato. No continuar auditoría del código de ActivaQR.
+- [ ] Sesión 59 · H1 en curso: enviar a Abel el contrato de fila única (columnas nuevas, PATCH parcial, GET con perfil, reserva de card_reference y bot-create por contact_id). Esperar confirmación/implementación de Abel y luego ejecutar la prueba sintética hasta BEGIN:VCARD con send_email:false. No tocar código de ALL.
+- [ ] Sesión 59 · Entregable directo para Abel creado en [ENTREGABLE-ABEL-H1-CLIENTE-UNICO.md](../insumos-referencia/ENTREGABLE-ABEL-H1-CLIENTE-UNICO.md): tres cambios, criterios de aceptación y prueba conjunta. Pendiente que César lo envíe y Abel confirme commit/contrato.
+- [ ] Sesión 59 · Preparación local H1 lista en tmp/h1_cliente_unico_test.py; dry-run H1-PREP-001 OK sin red ni escrituras. Para ejecutar la prueba real faltan confirmación/implementación de Abel, credenciales por canal seguro, autorización H1_ALLOW_PROD_TEST=YES y confirmación administrativa del pago sintético. No se modifica código de ALL.
+- [ ] Sesión 59 · H1 validado funcionalmente por César. Abel confirmó limpieza de TEST-ALL-H1-2E2D9EF-001- (0 filas en registraya_cd_*). Requisito del adaptador: User-Agent identificable (urllib por defecto recibe Cloudflare 1010). Evidencia en tmp/h1-evidence-H1-2E2D9EF-001.json.
+- [ ] Sesión 59 · H2 validado funcionalmente por César. Abel confirmó limpieza de TEST-ALL-H2-2E2D9EF-001- (0 filas en registraya_cd_*). Evidencia tmp/h2-evidence-H2-2E2D9EF-001.json.
+- [ ] Sesión 59 · H3.1 transferencia verificada técnicamente: TEST-ALL-H3-2E2D9EF-001-ORDER-001, 4025 centavos USD, verified:true, repetición idempotente y sin emisión. Evidencia tmp/h3-transfer-evidence-H3-2E2D9EF-001.json. Abel confirmó limpieza del prefijo antiguo TEST-ALL-H3-2E2D9EF-001-.
+- [ ] Sesión 59 · H3.2 PayPal sandbox verificado con commit 0f8a94a: TEST-ALL-H3-0F8A94A-001-PAYPAL-001 en sandbox.activaqr.178.238.238.158.sslip.io, 4025 centavos USD, verified:true, modal «¡Pago aceptado!», bot-create con send_email:false, vCard cliente-prueba-all-2ba2 y vcf/card/qr/qr_whatsapp 200. No se usó PayPal live. Evidencias tmp/h3-paypal-status-H3-0F8A94A-001.json y tmp/h3-paypal-emit-H3-0F8A94A-001.json.
+- [ ] Sesión 59 · H3.3 PayPhone verificado con commit 0f8a94a: TEST-ALL-H3-0F8A94A-001-PAYPHONE-001, 4250 centavos USD, Cajita (TEST), transacción 95406617, modal «¡Pago aceptado!» y verified:true. Evidencia tmp/h3-payphone-status-H3-0F8A94A-001.json.
+- [ ] Sesión 59 · H3.4 transferencia con comprobante: la subida no verifica automáticamente; Abel reporta corregido el correo con POST /api/admin/registros/resend-email y auto_email_sent=1. ALL no revalidó ese endpoint porque Abel eliminó la vCard anterior. La entrega de correo queda como fix reportado por Abel, no como verificación independiente.
+- [ ] Sesión 59 · H3 validado funcionalmente por César y cerrado; limpieza del prefijo TEST-ALL-H3-0F8A94A-001- confirmada por Abel.
+- [ ] Sesión 59 · César confirmó H3 y autorizó avanzar. H3 queda validado funcionalmente y cerrado. H4 y H5 quedan verificados técnicamente; H6 implementado y verificado técnicamente. Los tres quedan pendientes de validación de César antes de cerrarse. Abel confirmó limpieza de H3–H6 y cierre técnico por su parte.
+- [ ] Sesión 59 · H4 emisión/edición: vCard cliente-prueba-all-bbho, existing con mismo id/slug/edit_code, vcf/card/qr/qr_whatsapp 200, validate-code y update de profession verificados. Sin correo. Evidencia tmp/h4-emision-edicion-H4-0F8A94A-001.json.
+- [ ] Sesión 59 · H5 vcard-requests: TEST-ALL-H5-0F8A94A-001-MSG-001, create/repeated/conflict, intentos accepted/delivered, repetición/conflicto e historial con dos intentos y paginación. Evidencia tmp/h5-vcard-requests-H5-0F8A94A-001.json.
+- [ ] Sesión 59 · H6 adaptador único: apps/api/app/activaqr_adapter.py; public_chat.py y checkout.py lo usan. Pagos unificados en payments/chat/create, transferencia sin provider_transaction_id obligatorio, compuerta de cobros intacta. Pruebas H6_ADAPTER_OK, smoke sandbox y regresión ficha/pago OK. Pendiente validación de César. Evidencia tmp/h6-adapter-resultados.json.
+- [ ] Sesión 59 · Limpieza confirmada por Abel: TEST-ALL-H3-0F8A94A-001-, TEST-ALL-H4-0F8A94A-001-, TEST-ALL-H5-0F8A94A-001- y TEST-ALL-H6-0F8A94A-001-, incluidas órdenes PayPhone/PayPal, vCards cliente-prueba-all-2ba2/bbho y solicitudes de vCard. Quedan 0 filas de prueba y 150 vCards reales intactas. Correo/OCR quedan del lado de ActivaQR; no bloquean el flujo.

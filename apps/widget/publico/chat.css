@@ -104,3 +104,5 @@ form{align-items:flex-end}
 @keyframes escritura{from{opacity:.35}to{opacity:1;transform:translateY(-4px)}}
 
 #seguimiento{padding:8px 12px;background:white;color:#19334c;border-radius:12px;font-size:14px}
+#email-choice strong{display:block;font-size:15px;margin-top:6px;overflow-wrap:anywhere}
+#email-choice button{color:#075e55;padding:6px 0}

@@ -1,5 +1,6 @@
 """Motor integrado y adaptador de laboratorio. El cliente nunca aporta el historial."""
 import json
+import os
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -394,6 +395,13 @@ class Pipeline:
             self.finish({"motivo":"Sin petición comercial"},status="skipped")
         draft = dict(state,plan=plan,fuentes=sources,vacios=choice["vacios"],borradores=drafts)
         draft.update(redactor_times(state))
+        with jev.tx() as (db, _):
+            choice = m.email_choice(db, t["conversation_id"], ctx["ficha"])
+        draft["estado_tarjeta"] = {
+            "publicar_correo": choice["publish"] if choice else None,
+            "subida_fotos": os.getenv("ACTIVAQR_UPLOAD_ENABLED", "0").strip() == "1",
+            "extras_en_pago": False,
+        }
         self.provider_check()
         if self.done.get("biblioteca", {}).get("producido", {}).get("version") != m.LIBRARY:
             self.begin("biblioteca",{"version":m.LIBRARY},

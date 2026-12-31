@@ -11,11 +11,15 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import memory
+from app.activaqr_adapter import ActivaQRAdapter, ActivaQRError
 
 # Importes del contrato 3.0, pendientes de habilitación comercial.
 AMOUNTS = {"transfer":4025, "paypal":4025, "payphone":4250}
 GATEWAY = None  # Ninguna opción del cliente activa producción.
 PAYPHONE_SHARED_ORIGIN = "https://activaqr.com"
+PAYPHONE_TEST_ORIGINS = {
+    "https://sandbox.activaqr.178.238.238.158.sslip.io",
+}
 BANK_KEYS = ("banco","tipo_cuenta","titular","cuenta","identificacion","correo")
 
 
@@ -68,123 +72,143 @@ def safe_url(value, hosts):
     return value
 
 
-class ActivaQR:
-    """Adaptador para la guía 3.0. Nunca devuelve al navegador la respuesta cruda."""
-    def __init__(self,admin_key,origin="https://activaqr.com"):
-        check(bool(admin_key),"Falta autorización de servidor.",503)
-        self._key=admin_key
-        self.origin=origin
+class ActivaQR(ActivaQRAdapter):
+    """Adaptador del laboratorio sobre el cliente único de ActivaQR.
 
-    def call(self,path,body,read=False):
+    Conserva la interfaz anterior para las pruebas locales, pero el transporte
+    y la autenticación viven en ActivaQRAdapter.
+    """
+
+    def __init__(self, admin_key, origin="https://activaqr.com"):
+        check(bool(admin_key), "Falta autorización de servidor.", 503)
+        super().__init__(admin_key, origin)
+
+    def call(self, path, body, read=False):
         try:
-            res=httpx.request("GET" if read else "POST",self.origin+"/api/"+path,
-                headers={"x-admin-key":self._key},params=body if read else None,
-                json=None if read else body,timeout=12,follow_redirects=False,trust_env=False)
-            if res.status_code==402:
-                raise HTTPException(409,"Pago pendiente de verificación. No vuelvas a pagar.")
-            if res.status_code==409:
-                raise HTTPException(409,"Importe distinto. Solicita una revisión antes de continuar.")
-            if res.status_code in (401,403):
-                raise HTTPException(502,"ActivaQR rechazó el acceso de ALL. Revisa la credencial administrativa en el servidor.")
-            if res.status_code==404:
-                raise HTTPException(502,"ActivaQR no encontró la ruta o la intención de pago. Conserva este pedido.")
-            res.raise_for_status()
-            out=res.json()
-        except (httpx.HTTPError,ValueError):
-            raise HTTPException(502,"No se pudo confirmar la operación. Retoma el mismo pedido.") from None
-        if path=="payments/payphone/create" and isinstance(out,dict) and set(out)=={"payment_url"}:
-            # La respuesta abreviada de la guía solo sirve para presentar la Cajita.
-            # La acreditación siempre exige validación completa mediante status.
+            out = self.request(path, body, read=read)
+        except ActivaQRError as exc:
+            if exc.status_code == 402:
+                raise HTTPException(409, "Pago pendiente de verificación. No vuelvas a pagar.") from None
+            if exc.status_code == 409:
+                raise HTTPException(409, "Importe distinto. Solicita una revisión antes de continuar.") from None
+            if exc.status_code in (401, 403):
+                raise HTTPException(502, "ActivaQR rechazó el acceso de ALL. Revisa la credencial administrativa en el servidor.") from None
+            if exc.status_code == 404:
+                raise HTTPException(502, "ActivaQR no encontró la ruta o la intención de pago. Conserva este pedido.") from None
+            raise HTTPException(502, "No se pudo confirmar la operación. Retoma el mismo pedido.") from None
+        if path == "payments/payphone/create" and isinstance(out, dict) and set(out) == {"payment_url"}:
+            # Compatibilidad con la respuesta abreviada de la guía antigua.
             return out
-        check(isinstance(out,dict) and out.get("success") is True and out.get("order_id")==body["order_id"],
-              "Respuesta de ActivaQR sin confirmar.",502)
+        if path == "payments/chat/create" and isinstance(out, dict) and set(out) == {"payment_url"}:
+            # La Cajita puede devolver solo su enlace; el estado se valida aparte.
+            return out
+        if path in {
+            "payments/chat/create", "payments/status", "payments/paypal/capture",
+            "payments/payphone/create", "payments/transfer/create",
+        }:
+            check(isinstance(out, dict) and out.get("success") is True
+                  and out.get("order_id") == body["order_id"],
+                  "Respuesta de ActivaQR sin confirmar.", 502)
+        else:
+            check(isinstance(out, dict) and out.get("success") is True,
+                  "Respuesta de ActivaQR sin confirmar.", 502)
         return out
 
-    def begin(self,row):
-        profile=row["profile"]
-        method=row["provider"]
-        payload=dict(order_id=str(row["id"]),
-                     email=profile["email"],whatsapp=profile["whatsapp"],
-                     name=profile.get("nombre_negocio") or profile["nombres"]+" "+profile["apellidos"])
-        info=self.call("payments/"+method+"/create",payload)
-        if info.get("status")=="verified":
+    def begin(self, row):
+        profile = row["profile"]
+        method = row["provider"]
+        payload = dict(
+            order_id=str(row["id"]),
+            method=method,
+            email=profile["email"],
+            whatsapp=profile["whatsapp"],
+            name=profile.get("nombre_negocio") or profile["nombres"] + " " + profile["apellidos"],
+        )
+        info = self.call("payments/chat/create", payload)
+        if info.get("status") == "verified":
             return {}
-        if method!="payphone" or set(info)!={"payment_url"}:
-            check(info.get("provider")==method and info.get("amount_cents")==row["amount_cents"]
-                  and info.get("currency")=="USD" and info.get("status") in ("created","pending"))
-        if method=="transfer":
-            bank=info.get("bank_details")
-            check(isinstance(bank,dict) and all(isinstance(bank.get(k),str) and bank[k] for k in BANK_KEYS))
-            return {"bank":{k:bank[k] for k in BANK_KEYS}}
-        if method=="paypal":
-            return {"url":safe_url(info.get("approve_url"),{"www.paypal.com","paypal.com"})}
-        return {"url":self.payphone_url(info.get("payment_url"))}
+        if method == "payphone" and set(info) == {"payment_url"}:
+            return {"url": self.payphone_url(info.get("payment_url"))}
+        if method == "transfer":
+            bank = info.get("bank_details")
+            check(isinstance(bank, dict) and all(isinstance(bank.get(k), str) and bank[k] for k in BANK_KEYS))
+            return {"bank": {k: bank[k] for k in BANK_KEYS}}
+        if method == "paypal":
+            hosts = {"www.paypal.com", "paypal.com", "www.sandbox.paypal.com",
+                     "sandbox.paypal.com", urlsplit(self.origin).netloc}
+            return {"url": safe_url(info.get("payment_url") or info.get("approve_url"), hosts)}
+        return {"url": self.payphone_url(info.get("payment_url"))}
 
-    def payphone_url(self,value):
+    def payphone_url(self, value):
         # El módulo alojado puede devolver www aunque PayPhone registró el dominio raíz.
-        hosts={urlsplit(self.origin).netloc}
-        if self.origin==PAYPHONE_SHARED_ORIGIN:
+        hosts = {urlsplit(self.origin).netloc}
+        if self.origin == PAYPHONE_SHARED_ORIGIN:
             hosts.add("www.activaqr.com")
-        url=safe_url(value,hosts)
-        parsed=urlsplit(url)
-        check(re.fullmatch(r"/pagar/payphone/[A-Za-z0-9_~-][A-Za-z0-9._~-]*",parsed.path)
-              and url=="https://"+parsed.netloc+parsed.path,
-              "La dirección no corresponde a la Cajita de PayPhone.",502)
-        return self.origin+parsed.path
+        url = safe_url(value, hosts)
+        parsed = urlsplit(url)
+        check(re.fullmatch(r"/pagar/payphone/[A-Za-z0-9_~-][A-Za-z0-9._~-]*", parsed.path)
+              and url == "https://" + parsed.netloc + parsed.path,
+              "La dirección no corresponde a la Cajita de PayPhone.", 502)
+        return self.origin + parsed.path
 
-    def verified(self,row):
+    def verified(self, row):
         return self.status(row)[0]
 
-    def status(self,row):
-        query=dict(order_id=str(row["id"]))
-        result=self.call("payments/status",query,read=True)
-        check(isinstance(result.get("payments"),list))
-        entries=[p for p in result["payments"] if isinstance(p,dict)
-                 and p.get("provider")==row["provider"]]
+    def status(self, row):
+        query = dict(order_id=str(row["id"]))
+        result = self.call("payments/status", query, read=True)
+        check(isinstance(result.get("payments"), list))
+        entries = [p for p in result["payments"] if isinstance(p, dict)
+                   and p.get("provider") == row["provider"]]
         if result.get("verified") is not True:
-            check(not any(p.get("status") in ("failed","cancelled") for p in entries),
+            check(not any(p.get("status") in ("failed", "cancelled") for p in entries),
                   "El intento se canceló o falló. Solicita una revisión.")
             # Reabrir el formulario ya creado sin reenviar la ficha ni crear otra intención.
-            if row["provider"]=="payphone" and len(entries)==1:
-                item=entries[0]
-                if item.get("status") in ("created","pending") and item.get("payment_url"):
-                    check(item.get("order_id",query["order_id"])==query["order_id"]
-                          and item.get("currency") in (None,"USD")
-                          and item.get("amount_cents")==row["amount_cents"]==AMOUNTS["payphone"])
-                    return False,{"url":self.payphone_url(item["payment_url"])}
-            return False,{}
-        paid=[p for p in entries if p.get("status")=="verified"]
-        currency=paid[0].get("currency") if len(paid)==1 else None
-        check(len(paid)==1 and paid[0].get("order_id",str(row["id"]))==str(row["id"]) and currency in (None,"USD")
-              and isinstance(paid[0].get("provider_transaction_id"),str)
-              and paid[0].get("provider_transaction_id")
-              and paid[0].get("amount_cents")==row["amount_cents"]==AMOUNTS[row["provider"]])
-        return True,{}
+            if row["provider"] == "payphone" and len(entries) == 1:
+                item = entries[0]
+                if item.get("status") in ("created", "pending") and item.get("payment_url"):
+                    check(item.get("order_id", query["order_id"]) == query["order_id"]
+                          and item.get("currency") in (None, "USD")
+                          and item.get("amount_cents") == row["amount_cents"] == AMOUNTS["payphone"])
+                    return False, {"url": self.payphone_url(item["payment_url"])}
+            return False, {}
+        paid = [p for p in entries if p.get("status") == "verified"]
+        currency = paid[0].get("currency") if len(paid) == 1 else None
+        check(len(paid) == 1 and paid[0].get("order_id", str(row["id"])) == str(row["id"])
+              and currency in (None, "USD")
+              and paid[0].get("amount_cents") == row["amount_cents"] == AMOUNTS[row["provider"]])
+        if row["provider"] in ("paypal", "payphone"):
+            check(isinstance(paid[0].get("provider_transaction_id"), str)
+                  and paid[0].get("provider_transaction_id"))
+        return True, {}
 
-    def delivery(self,row):
+    def delivery(self, row):
         check(row["verified_at"] and row["confirmed_at"] and row["started_at"])
-        result=self.call("orders/bot-create",dict(**row["profile"],order_id=str(row["id"]),
-            plan="digital",confirmado=True,payment_verified=True,send_email=True,
-            payment_method=row["provider"],expected_amount_cents=row["amount_cents"]))
-        check(result.get("action") in ("created","existing") and result.get("status") in ("pagado","entregado")
-              and result.get("plan")=="digital" and isinstance(result.get("edit_code"),str) and result["edit_code"])
-        hosts={"www.activaqr.com","activaqr.com"}
-        links={k:safe_url(result.get(k),hosts) for k in ("card_url","vcf_url","edit_url")}
-        for k in ("qr_url","qr_whatsapp_url"):
-            links[k]=safe_url(result.get(k),hosts|{"api.qrserver.com"})
-        email=result.get("email_delivery") or {}
-        sent=email.get("success") if isinstance(email,dict) else None
-        return dict(links,edit_code=result["edit_code"]),sent if isinstance(sent,bool) else None
+        result = self.call("orders/bot-create", dict(**row["profile"], order_id=str(row["id"]),
+            plan="digital", confirmado=True, payment_verified=True, send_email=True,
+            payment_method=row["provider"], expected_amount_cents=row["amount_cents"]))
+        check(result.get("action") in ("created", "existing") and result.get("status") in ("pagado", "entregado")
+              and result.get("plan") == "digital" and isinstance(result.get("edit_code"), str) and result["edit_code"])
+        hosts = {"www.activaqr.com", "activaqr.com", urlsplit(self.origin).netloc}
+        links = {k: safe_url(result.get(k), hosts) for k in ("card_url", "vcf_url", "edit_url")}
+        for k in ("qr_url", "qr_whatsapp_url"):
+            links[k] = safe_url(result.get(k), hosts | {"api.qrserver.com"})
+        email = result.get("email_delivery") or {}
+        sent = email.get("success") if isinstance(email, dict) else None
+        return dict(links, edit_code=result["edit_code"]), sent if isinstance(sent, bool) else None
 
 
 class PayPhoneTest(ActivaQR):
     """La API puede compartir dominio con producción. Limitar métodos y datos."""
-    def call(self,path,body,read=False):
-        allowed = (read and path=="payments/status" and set(body)=={"order_id"}) or (
-                   not read and path=="payments/payphone/create"
-                    and set(body)=={"order_id","email","whatsapp","name"})
-        check(allowed,"Operación fuera de la prueba de PayPhone.",403)
-        return super().call(path,body,read)
+
+    def call(self, path, body, read=False):
+        allowed = (read and path == "payments/status" and set(body) == {"order_id"}) or (
+            not read and path == "payments/chat/create"
+            and set(body) == {"order_id", "email", "whatsapp", "name", "method"}
+            and body.get("method") == "payphone"
+        )
+        check(allowed, "Operación fuera de la prueba de PayPhone.", 403)
+        return super().call(path, body, read)
 
 
 def payphone_config():
@@ -193,12 +217,12 @@ def payphone_config():
     key=(os.getenv("ACTIVAQR_ADMIN_KEY") or os.getenv("ALL_PAYPHONE_TEST_KEY","")).strip()
     if not key:
         return None,"La API de ALL no recibió la clave administrativa. Recrea el servicio después de configurar el acceso."
-    if origin==PAYPHONE_SHARED_ORIGIN:
-        if os.getenv("ALL_PAYPHONE_SHARED_TEST_CONFIRMED")!="1":
-            return None,"La prueba de PayPhone en el dominio compartido está desactivada en el servidor."
-    elif not re.fullmatch(r"https://(?:sandbox|test|staging|pruebas)(?:-[a-z0-9-]+)?\.activaqr\.com",origin):
-        return None,"Revisa la dirección de ActivaQR. Para este despliegue usa https://activaqr.com sin www."
-    return PayPhoneTest(key,origin),None
+    if origin == PAYPHONE_SHARED_ORIGIN:
+        if os.getenv("ALL_PAYPHONE_SHARED_TEST_CONFIRMED") != "1":
+            return None, "La prueba de PayPhone en el dominio compartido está desactivada en el servidor."
+    elif origin not in PAYPHONE_TEST_ORIGINS and not re.fullmatch(r"https://(?:sandbox|test|staging|pruebas)(?:-[a-z0-9-]+)?\.activaqr\.com", origin):
+        return None, "Revisa la dirección de ActivaQR. Para este despliegue usa https://activaqr.com sin www."
+    return PayPhoneTest(key, origin), None
 
 
 def test_gateway():
@@ -247,6 +271,8 @@ def checkout(db,scope,cid,token,cmd=None):
                     row=db.execute("""UPDATE checkout_version SET provider=%s,amount_cents=%s
                                       WHERE id=%s RETURNING *""",(cmd.provider,AMOUNTS[cmd.provider],row["id"])).fetchone()
                 else:
+                    if cmd.action in ("start", "deliver"):
+                        memory.require_public_email(db, cid, fields, row["profile"]["email"])
                     gateway=(sandbox if row["provider"]=="payphone" else None) if sandbox else GATEWAY
                     check(gateway is not None,"Los cobros y envíos están desactivados en el laboratorio.",403)
                     if gateway is sandbox:

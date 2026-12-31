@@ -1,5 +1,7 @@
 # Hito 6 · Seguimiento web de ActivaQR — Contacto Digital
 
+> **Precisión de César, sesión 57.** ALL programa el seguimiento de las comunicaciones de cada empresa. S9 y las referencias a la agenda de César se interpretan como ensayo de integración con una agenda empresarial externa. Una tarea en ALL no reserva un turno. Revisar [los criterios de separación](EMPRESA-CANAL-SEGUIMIENTO-57.md) antes de retomar el ensayo. Sin cambio de código ni cierre de hito.
+
 **Relevo del 30 de diciembre de 2026 · Sesión 43.** Módulo en diseño. Solo se han actualizado instrucciones y documentación. Ninguna migración, automatización, integración ni decisión de arquitectura queda autorizada por este documento. Los identificadores y el orden siguientes son propuestas. El Hito 5 sigue abierto.
 
 ## Estado vigente · 30 de diciembre de 2026 · Sesión 45

@@ -286,3 +286,40 @@ Autorizó construir S1–S11 de seguimiento en un bloque, ejecutar comprobacione
 
 ## Sesión 51 · 2026-12-30 · Ficha de Contacto Digital
 - Alcance indicado por César. Corrección de la ficha previa por conversación. La edición de una tarjeta emitida y el reenvío de la vCard quedan para soporte posterior. Sin ADR nueva ni aprobación de hito.
+
+## Sesión 52 · 2026-12-30 · Diagnóstico del despliegue
+- Sin cambio de ADR. César continúa a cargo del despliegue manual.
+
+## Sesión 53 · 2026-12-30 · Revisión de conversación
+- Sin cambio de permisos ni ADR. Se evaluó la posibilidad de escrituras de prueba.
+
+## Sesión 54 · 2026-12-30 · Prueba real con datos ficticios
+- Sin nueva ADR ni permisos ampliados. Prueba puntual con datos ficticios y consulta de conteos HTTP.
+
+## Sesión 55 · 2026-12-31 · Correo y PayPal
+- César indicó preguntar si se quiere mostrar el correo para recibir mensajes. Sin aprobación de otro hito ni activación de cobros.
+
+## Sesión 56 · 2026-12-31 · Actividad QR y autoridad de datos
+- Sin nueva ADR. Se mantiene ADR-015 para ALL. La autoridad de cada sistema y el vínculo entre cuenta suscriptora y empresa que atiende quedan en propuesta.
+
+## Sesión 57 · 2026-12-31 · Empresa, canal y seguimiento
+- Aclaración de alcance de César, sin nueva ADR. Contacto Digital entrega la vCard. Cada empresa atiende por sus conexiones y mantiene su clientela separada. El seguimiento de ALL programa comunicaciones. La agenda operativa pertenece al sistema empresarial. S9 sigue como simulación.
+
+## Sesión 58 · 2026-12-31 · Interpretación verificable y datos de ActivaQR
+- Dirección indicada por César. Historial de solicitudes de Contacto Digital en ActivaQR y conexión de WhatsApp temporal en CRM V2. Integraciones futuras por empresa en ALL. Bibliotecario limitado al acceso local. Sin nueva ADR, migración ni autorización para cruzar empresas.
+- Cierre 58. Se precisó la aplicación de la visión en la skill oficial sin aprobar ADR ni cerrar hitos.
+
+## Sesión 59 · 2026-12-31 · Fuente única y correo público
+- Dirección indicada por César, sin ADR nuevo. ActivaQR será el único registro persistente de conversaciones y fichas; ALL escribe y consume mediante sus APIs. El correo del cliente debe quedar registrado como público, sin una elección de ocultarlo. Falta recibir contratos completos, UUID/connection_id y documentos antes de implementar. No autoriza despliegue, cobros ni emisión.
+- Revisión del contrato b0ae09a: documentación completa recuperada, pero la implementación de ficha sigue bloqueada hasta acordar representación de campos, semántica H5, reserva de card_reference/slug e idempotencia. El mapeo no cambia ADR ni autoriza llamadas externas.
+- Nueva dirección de César, sin ADR nuevo: eliminar la ficha separada y actualizar la fila del cliente durante la conversación. Inspección read-only del VPS/MySQL autorizada puntualmente y ejecutada sin leer .env ni datos personales. Propuesta pendiente de confirmación: registraya_cd_contacts ampliada como fila única del cliente; registraya_vcard_registros solo para tarjeta emitida. No autoriza escrituras, despliegue ni cobros.
+- Precisión de César: ampliar significa agregar columnas nuevas, no reutilizar columnas existentes ni usar metadata/profile_json. La propuesta queda como migración aditiva documentada; Abel valida compatibilidad antes de aplicarla. No se continúa auditoría del código de ActivaQR.
+- H1 ejecutado sin ADR nuevo: commit 2e2d9ef, conversación/contacto/mensajes, transferencia sintética con confirmación administrativa simulada, bot-create por contact_id, Vcard e idempotencia verificados. No hubo dinero real. Pendiente limpieza de Abel y validación funcional de César antes de cerrar H1 o avanzar a H2.
+- Sesión 59 · H1 quedó validado funcionalmente por César al indicar «Vamos al hito 2» y aportar la captura de la vCard. H2 se ejecutó después con runId H2-2E2D9EF-001: idempotencia, conflictos, mostrado, paginación y recarga simulada verificados técnicamente. No se invocó el bot ni se modificaron prompts/apps. H2 queda pendiente de validación funcional de César; no se avanza a H3. Sin ADR nuevo. Limpieza conjunta de datos sintéticos pendiente con Abel.
+- Sesión 59 · César validó H2 con «listo avancemos a los siguientes hitos». H3 se inicia solo con transferencia sintética: orden H3 por 4025 centavos USD, repetición idempotente y estado pendiente de confirmación administrativa. PayPal/PayPhone quedan fuera hasta sandbox/autorización. No se avanza a H4 ni se cierra H3 sin verificación y validación. Sin ADR nuevo.
+- Sesión 59 · H3.1 transferencia quedó verificada tras confirmación administrativa de Abel. H3.2 PayPal se detiene porque las credenciales configuradas autentican contra live, no sandbox. H3.3 PayPhone queda bloqueado porque ActivaQR no encuentra la transacción de prueba al confirmar. No se repiten pagos ni se avanza a H4. Se mantiene la regla de no emisión sin pago verificado y no se modifican prompts/apps. Sin ADR nuevo.
+- Sesión 59 · César asignó a Abel el arreglo de PayPhone y pidió continuar con transferencias y PayPal. Se preparó la orden de transferencia para revisar la carga del comprobante, sin subir imagen ni emitir. La entrega de vCard/correo/QR requiere un correo de prueba real. PayPal sigue bloqueado por credenciales live. No se modifican prompts/apps ni configuración de ActivaQR. Sin ADR nuevo.
+- Sesión 59 · La subida del comprobante no verifica automáticamente la transferencia. Tras confirmación administrativa simulada, se probó bot-create con send_email:true al correo de prueba autorizado: vCard y QR se crearon y respondieron 200, pero email_delivery.success:false. El log muestra fetch failed con causa ERR_SSL_WRONG_VERSION_NUMBER. No se repite la emisión ni se envía WhatsApp. H3 sigue abierto; se preparó informe completo para Abel. Sin ADR nuevo.
+- Sesión 59 · Abel desbloqueó H3 con commit 0f8a94a. PayPhone quedó verificado con orden nueva y PayPal en sandbox con vCard/QR y send_email:false. Transferencia ya estaba verificada; el arreglo del correo se reporta con resend-email, sin revalidación independiente. H3 queda verificado técnicamente, pendiente de validación de César. No se avanza a H4. Sin ADR nuevo.
+- Sesión 59 · César confirmó H3 y autorizó avanzar con todos los hitos. H4 y H5 quedaron verificados técnicamente; H6 quedó implementado con un adaptador único en apps/api/app/activaqr_adapter.py, usado por public_chat.py y checkout.py. H4-H6 quedan pendientes de validación de César. No se modificaron prompts, widget, BD ni despliegue. Sin ADR nuevo.
+- Sesión 59 · Abel confirmó limpieza de H3–H6 y cierre técnico. Aclaró que los extras no forman parte de payments/chat/create: se eliminó su envío desde public_chat y create_payment; los extras permanecen únicamente en bot-create. H4-H6 siguen pendientes de validación de César. No queda acción técnica pendiente para Abel. Sin ADR nuevo.

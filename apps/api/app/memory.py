@@ -367,6 +367,38 @@ def previous(t):
                        ficha=dossier(db,t["contact_id"],cid),etiquetas=tags(db,cid)).model_dump(mode="json")
 
 
+def email_choice(db, cid, fields):
+    email = fields.get("correo")
+    if not email or email.get("titular") != "titular":
+        return None
+    row = db.execute("""SELECT publish FROM card_email_choice
+                        WHERE conversation_id=%s AND dossier_id=%s""",
+                     (cid, email["id"])).fetchone()
+    return dict(id=email["id"], address=email["field_value"],
+                publish=row["publish"] if row else None)
+
+
+def choose_email(db, scope, cid, contact, field_id, publish):
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("register:"+str(cid),))
+    choice = email_choice(db, cid, dossier(db, contact, cid))
+    if not choice or str(choice["id"]) != str(field_id):
+        raise HTTPException(409, "El correo cambió. Revisa la dirección actual.")
+    db.execute("""INSERT INTO card_email_choice(company_id, product_id, conversation_id, dossier_id, publish)
+                  VALUES (%s,%s,%s,%s,%s)
+                  ON CONFLICT(company_id, product_id, conversation_id, dossier_id)
+                  DO UPDATE SET publish=EXCLUDED.publish, chosen_at=now()""",
+               (*bind(scope), cid, field_id, publish))
+
+
+def require_public_email(db, cid, fields, address):
+    # ActivaQR usa el mismo email para la entrega y el campo EMAIL de la vCard.
+    choice = email_choice(db, cid, fields)
+    if not choice or choice["publish"] is None or choice["address"] != address:
+        raise HTTPException(409, "Confirma en el chat si quieres mostrar este correo en tu tarjeta.")
+    if not choice["publish"]:
+        raise HTTPException(409, "Tu correo sigue oculto. Para continuar sin publicarlo necesitamos separar el correo de entrega del de la tarjeta. No se inició el pago.")
+
+
 CARD_EXTRAS = (
     "bio", "productos_servicios", "etiquetas", "google_business", "instagram",
     "facebook", "linkedin", "tiktok", "youtube", "x", "menu_digital", "foto_url",

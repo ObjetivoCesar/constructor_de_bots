@@ -96,6 +96,8 @@ Antes de ejecutar una nueva instrucción, compárala con:
 4. Decisiones de `orquestador-bot/references/decisiones.md`.
 5. La evolución relacionada con la idea o componente.
 
+Aplica la sección 13 de la visión fundacional cuando una interpretación pueda cambiar el resultado. Muestra a César qué entendiste, qué casos incluyes y excluyes y cómo podrá comprobarlo. Al informar, distingue la evidencia de cada fuente y lo que sigue sin verificar. Conserva las correcciones como ejemplos comprobables en la memoria del proyecto.
+
 Clasifica la instrucción:
 - **Compatible:** puede avanzar dentro del alcance aprobado.
 - **Ampliación:** estima impacto y propone actualizar alcance/hitos antes de ejecutarla.
@@ -162,6 +164,9 @@ Regla permanente: **cada vez que se cree un estándar, guía operativa o contrat
 
 | Documento | Qué es | Cuándo leerlo / actualizarlo |
 |---|---|---|
+| [Visión fundacional](../../../orquestador-bot/references/vision-fundacional.md) | Intención de César y criterio de fidelidad | Leer al iniciar y aplicar en el apartado 5. La sección 13 enlaza las palabras originales para Astra Comercial |
+| [Empresa, canal y seguimiento](../../../orquestador-bot/insumos-referencia/EMPRESA-CANAL-SEGUIMIENTO-57.md) | Distingue empresa que atiende, titular de la tarjeta, solicitante y agenda externa | Consultar al revisar atribución o seguimiento de Contacto Digital. Para el destino del historial aplicar la precisión de la sesión 58 |
+| [Encargo para Abel](../../../orquestador-bot/insumos-referencia/ABEL-ACTIVAQR-BIBLIOTECARIO-58.md) | Historial de vCards, transición desde CRM V2 y límites del Bibliotecario | Leer al retomar estos temas. El caso de Dona es un ejemplo futuro. El documento no autoriza migraciones ni cruces de empresas |
 | [Seguimiento web](../../../orquestador-bot/insumos-referencia/PLAN-H6-SEGUIMIENTO-WEB.md) | Agenda, retorno y contratos locales apps/api/app/follow_contracts.py | Al retomar H6 |
 | `docs/standards/ESTANDAR-ORGANIZACION-PROYECTO.md` | Mapa oficial de carpetas y ubicaciones prohibidas (`ADR-017`) | Antes de crear cualquier carpeta o archivo nuevo |
 | `docs/operacion/ENTORNO-LOCAL.md` | Operación Docker local, roles (`all_admin`, `all_app`, `all_readonly`), migraciones `dbmate`, respaldos `pg_dump`, restauración y **atajos de DBeaver Community** para revisar tablas/diagrama ER | Al arrancar, reiniciar, migrar, respaldar, restaurar o **inspeccionar visualmente la BD local con César** |
@@ -172,3 +177,8 @@ Regla permanente: **cada vez que se cree un estándar, guía operativa o contrat
 | `ESTANDAR_CREACION_SKILLS_v7.0.md` | Referencia de estructura de skills (5 componentes, navegación, contratos JSON `additionalProperties: false`, límite de chars, árbitro 6 vectores) | Al diseñar o auditar skills de la fábrica ALL |
 | `.agents/skills/bibliotecario-datos/SKILL.md` | Puerta única de acceso a PostgreSQL (`v0.1.0`): 6 contratos JSON Schema 2020-12 (`oneOf` por intent, `trusted_scope` separado, `EMPTY` vs `ERROR`, testigo de corrección) + `GUIA-USO-Y-EJEMPLOS.md` | Antes de crear tablas, escribir endpoints en `apps/api/` o diseñar cómo un LLM pide/guarda datos |
 | `orquestador-bot/references/protocolo-delegacion.md` | Ficha mínima y controles de relevo | Antes de definir derivaciones, avisos o entregas a personas o flujos |
+| [Mapeo ALL ↔ ActivaQR v1](../../../orquestador-bot/insumos-referencia/MAPEO-ALL-ACTIVAQR-B0AE09A.md) | Contraste del commit `b0ae09a`, mapeo de identificadores y bloqueos de ficha/slug/idempotencia | Antes de implementar el adaptador o coordinar la prueba conjunta; no autoriza llamadas externas ni cobros |
+| [Plan por hitos · cliente único](../../../orquestador-bot/insumos-referencia/PLAN-HITOS-ALL-ACTIVAQR-CLIENTE-UNICO.md) | Inspección read-only de `activaqr_prod` y propuesta de eliminar la ficha para actualizar la fila del cliente | Antes de cambiar el contrato de contactos o ejecutar el corte vertical sintético; no autoriza escrituras en producción |
+| [Entregable para Abel · H1](../../../orquestador-bot/insumos-referencia/ENTREGABLE-ABEL-H1-CLIENTE-UNICO.md) | Solicitud concreta de columnas nuevas, PATCH parcial y bot-create por contact_id | Al coordinar la implementación del Hito 1 con Abel; no es código de ALL ni autorización de despliegue |
+| [Informe para Abel · H3 pagos](../../../orquestador-bot/insumos-referencia/INFORME-ABEL-H3-PAGOS-2026-12-31.md) | Resultados y bloqueos de transferencia, PayPal, PayPhone y correo, con limpieza solicitada | Al coordinar las correcciones de H3 con Abel; no contiene credenciales ni autoriza nuevos cobros/emisión |
+| [Informe para Abel · H4–H6 flujo](../../../orquestador-bot/insumos-referencia/INFORME-ABEL-H4-H6-FLUJO-2026-12-31.md) | Verificación de emisión/edición, historial de solicitudes y adaptador único de ALL, con limpieza solicitada | Al coordinar el cierre de H4–H6 con Abel; no contiene credenciales ni autoriza despliegue |

@@ -9,11 +9,12 @@ from uuid import UUID, uuid5
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, StrictBool
 from typing import Literal
 
 import hashlib
 from app import handoffs, integrated, jev, memory, photo_bridge
+from app.activaqr_adapter import ActivaQRAdapter, ActivaQRError
 from app.config import get_settings
 from app.memory_contracts import ClarificationDisplay, Display, Send
 from app.stt import normalize_audio_upload, transcribe_audio
@@ -139,14 +140,33 @@ def snapshot(db, cid, contact=None):
         row = db.execute("SELECT contact_id FROM conversation WHERE id=%s", (cid,)).fetchone()
         contact = row["contact_id"] if row else None
     ficha = {}
+    choice = None
     if contact is not None:
         raw_fields = memory.dossier(db, contact, cid) or {}
-        ficha = {k: raw_fields[k]["field_value"] for k in PREVIEW_KEYS if k in raw_fields}
+        choice = memory.email_choice(db, cid, raw_fields)
+        ficha = {k: raw_fields[k]["field_value"] for k in PREVIEW_KEYS if k in raw_fields
+                 and (k != "correo" or (choice and choice["publish"] is True))}
     return {"conversation": cid, "last": last, "messages": messages,
             "aclaraciones": memory.active_clarifications(db, cid),
-            "ficha": ficha,
+            "ficha": ficha, "email_choice": choice,
             "upload_enabled": photo_bridge.upload_enabled(),
-            "chat_extras_enabled": os.getenv("ACTIVAQR_CHAT_EXTRAS_ENABLED") == "1"}
+            "chat_extras_enabled": False}
+
+
+class EmailChoice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    field_id: UUID
+    publish: StrictBool
+
+
+@router.post("/{cid}/email-choice", dependencies=[Depends(available_slot)])
+def set_email_choice(cid: UUID, item: EmailChoice, request: Request):
+    with jev.tx() as (db, scope):
+        current, contact, _, _ = session(request, db, scope)
+        if current != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        memory.choose_email(db, scope, cid, contact, item.field_id, item.publish)
+        return snapshot(db, cid, contact)
 
 
 @router.post("/{cid}/photo", dependencies=[Depends(available_slot)])
@@ -296,8 +316,9 @@ def _dossier_text(fields: dict, *keys: str) -> str:
     return ""
 
 
-def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None):
-    fields = memory.dossier(db, contact, cid) or {}
+def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None, *, fields=None):
+    if fields is None:
+        fields = memory.dossier(db, contact, cid) or {}
     name = _dossier_text(fields, "nombre_negocio", "empresa")
     if not name:
         first = _dossier_text(fields, "nombres", "nombre")
@@ -333,39 +354,25 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
         current, contact, _, name = session(request, db, scope)
         if current != cid:
             raise HTTPException(409, "La sesión no coincide.")
-        profile = _payment_profile(db, contact, cid, name)
-        # Solo habilitar cuando el receptor del chat admita estos campos.
-        extras = (memory.card_extras(memory.dossier(db, contact, cid))
-                  if os.getenv("ACTIVAQR_CHAT_EXTRAS_ENABLED") == "1" else {})
+        fields = memory.dossier(db, contact, cid)
+        profile = _payment_profile(db, contact, cid, name, fields=fields)
+        if profile["email"]:
+            memory.require_public_email(db, cid, fields, profile["email"])
     missing = [label for key, label in (("email", "tu correo"), ("whatsapp", "tu WhatsApp público"))
                if not profile[key]]
     if missing:
         raise HTTPException(422, "Vuelve al chat y escribe " + " y ".join(missing) + " para continuar.")
     order_id = _payment_order_id(cid)
-    payload = {
-        "order_id": order_id,
-        "method": body.method,
-        "name": profile["name"],
-        "email": profile["email"],
-        "whatsapp": profile["whatsapp"],
-        **extras,
-    }
     try:
-        res = httpx.post(
-            f"{base_url}/api/payments/chat/create",
-            headers={"Content-Type": "application/json", "x-admin-key": admin_key},
-            json=payload,
-            timeout=15,
-            follow_redirects=False,
+        data = ActivaQRAdapter(admin_key, base_url).create_payment(
+            order_id, body.method, profile["name"], profile["email"],
+            profile["whatsapp"],
         )
-        data = res.json() if res.content else {}
-    except (httpx.HTTPError, ValueError):
-        raise HTTPException(502, "No se pudo conectar con ActivaQR para crear el link de pago.") from None
-    if res.status_code in (401, 403):
-        raise HTTPException(502, "ActivaQR rechazó la credencial del servidor.")
-    if res.status_code >= 400 or not isinstance(data, dict) or not data.get("success"):
-        msg = data.get("error") if isinstance(data, dict) else None
-        raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.")
+    except ActivaQRError as exc:
+        if exc.status_code in (401, 403):
+            raise HTTPException(502, "ActivaQR rechazó la credencial del servidor.") from None
+        msg = exc.payload.get("error") if isinstance(exc.payload, dict) else None
+        raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.") from None
     if data.get("order_id", order_id) != order_id or data.get("method", body.method) != body.method:
         raise HTTPException(502, "El enlace no corresponde a tu pedido.")
     raw_url = data.get("payment_url")
@@ -403,18 +410,11 @@ def check_payment_status(cid: UUID, request: Request):
             raise HTTPException(409, "La sesión no coincide.")
     order_id = _payment_order_id(cid)
     try:
-        res = httpx.get(
-            f"{base_url}/api/payments/status",
-            headers={"x-admin-key": admin_key},
-            params={"order_id": order_id},
-            timeout=12,
-            follow_redirects=False,
-        )
-        data = res.json() if res.content else {}
-    except (httpx.HTTPError, ValueError):
+        data = ActivaQRAdapter(admin_key, base_url).payment_status(order_id)
+    except ActivaQRError:
         raise HTTPException(502, "No se pudo verificar el pago en ActivaQR.") from None
-    if (not res.is_success or not isinstance(data, dict) or
-            not isinstance(data.get("verified"), bool) or data.get("order_id", order_id) != order_id):
+    if (not isinstance(data, dict) or not isinstance(data.get("verified"), bool)
+            or data.get("order_id", order_id) != order_id):
         raise HTTPException(502, "No se pudo verificar el estado del pago.")
     return {
         "order_id": data.get("order_id", order_id),

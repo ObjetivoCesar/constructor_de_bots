@@ -118,3 +118,13 @@ Cada producto se construye por separado. Cada construcción perfecciona la fábr
 ## 12. Límites de interpretación
 
 Esta visión no aprueba todavía un framework, ORM, proveedor LLM, esquema de tablas, número de agentes, tecnología RAG, canal comercial ni diseño final del frontend. Esos puntos necesitan análisis y decisiones registradas. La visión sirve para detectar desviaciones, no para reemplazar el diseño técnico.
+
+## 13. La intención debe poder comprobarse · César, sesión 58
+
+> Entonces muchas de las cosas que hacen ustedes yo no las puedo ver, no las puedo visualizar. Recibo información que ustedes me dan por correcta, pero en la práctica puede que se hayan obviado muchas cosas en estos dos chats que acabas de tener, dos últimas respuestas.
+
+Para que César pueda corregir una interpretación sin leer código, conservar su petición original, mostrar qué entendió el sistema, qué casos incluye y excluye, qué evidencia obtuvo de cada fuente y qué quedó sin resolver. Una respuesta puede ejecutar perfectamente una interpretación equivocada. Las correcciones deben quedar como ejemplos comprobables para la siguiente versión.
+
+La estrategia comercial busca que una persona pueda elegir servicios de varias empresas. Contacto Digital es la puerta de entrada por sencillez y precio. La familiaridad a través de estados de WhatsApp y la contratación posterior por confianza son una hipótesis comercial de César. Solicitar una vCard no acredita haber agregado un contacto, visto un estado ni comprado. Cada empresa conserva sus propios expedientes. Cualquier comparación interna requiere autorización independiente.
+
+[Palabras originales para Astra Comercial](../historial-sesiones/SESION-2026-12-31-58.md) · [Aplicación al caso de Dona y al encargo de Abel](../insumos-referencia/ABEL-ACTIVAQR-BIBLIOTECARIO-58.md). Visión, sin ampliar los permisos del bot público.

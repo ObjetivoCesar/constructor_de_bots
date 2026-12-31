@@ -60,6 +60,9 @@ def fake_completion(settings, *, system_prompt, user_content, **options):
                 {"campo": "instagram", "valor": "instagram.com/ferreteriaminos", "cita": "instagram.com/ferreteriaminos", "corrige": False},
             ])
             datos.append(dict(campo="x", valor="@minos", cita="@minos", corrige=False))
+        if text.startswith("Corrijo mi correo"):
+            datos.append(dict(campo="correo", valor="luna@example.com", cita="luna@example.com",
+                              corrige=True, tipo="rectificacion", evidencia_cambio=text))
         if text.startswith("Mis otros datos"):
             datos.extend(dict(campo=k, valor=v, cita=v, corrige=False) for k,v in RESTO.items())
         if "Me equivoqué" in text:
@@ -157,6 +160,36 @@ with (
     assert not payments
     page.click("#volver")
     send("Soy Ferretería Minos, WhatsApp 0963410409, correo minos@ejemplo.com, instagram.com/ferreteriaminos y X @minos")
+    page.get_by_text("¿Quieres que publiquemos", exact=False).wait_for()
+    cid = UUID(page.evaluate("cid"))
+    def request_payment():
+        return client.post(f"/api/chat/{cid}/pay",headers={"sec-fetch-site":"same-origin"},json={"method":"paypal"})
+    assert request_payment().status_code == 409 and not payments
+    page.click("#preview-btn")
+    assert "minos@ejemplo.com" not in page.inner_text("dialog")
+    page.click("#volver")
+    page.get_by_text("Solo para entrega",exact=True).click()
+    ready()
+    page.reload()
+    ready()
+    assert request_payment().status_code == 409 and not payments
+    assert "minos@ejemplo.com" not in page.inner_text("#vcard-compact-slot")
+    page.get_by_text("Sí, mostrar en mi tarjeta",exact=True).click()
+    ready()
+    page.reload()
+    ready()
+    assert "minos@ejemplo.com" in page.inner_text("#vcard-compact-slot")
+    previous = client.post("/api/chat/open",headers={"sec-fetch-site":"same-origin"}).json()["email_choice"]
+    send("Corrijo mi correo, ahora es luna@example.com")
+    page.get_by_text("¿Quieres que publiquemos",exact=False).wait_for()
+    assert "luna@example.com" not in page.inner_text("#vcard-compact-slot")
+    stale = client.post(f"/api/chat/{cid}/email-choice",headers={"sec-fetch-site":"same-origin"},
+                        json={"field_id":previous["id"],"publish":True})
+    assert stale.status_code == 409 and request_payment().status_code == 409 and not payments
+    page.get_by_text("Sí, mostrar en mi tarjeta",exact=True).click()
+    ready()
+    assert "luna@example.com" in page.inner_text("#vcard-compact-slot")
+    print("OK correo pendiente, privado, público, recarga, cambio y rechazo de autorización anterior")
     for width in (320, 360, 412):
         page.set_viewport_size({"width":width, "height":740})
         assert page.locator("header").evaluate("(el) => el.scrollWidth <= el.clientWidth"), width
@@ -190,7 +223,7 @@ with (
     page.get_by_text("Ver datos y subir comprobante",exact=True).click()
     page.get_by_text("Ya subí el comprobante").click()
     assert len(uploads) == 2 and len(payments) == 1
-    assert payments[0]["x"] == "@luna" and payments[0]["foto_url"].endswith("/2.webp")
+    assert "x" not in payments[0] and "foto_url" not in payments[0]
     page.clock.fast_forward(600001)
     page.wait_for_function("document.querySelector('#seguimiento').textContent.includes('pendiente')")
     page.clock.fast_forward(600001)
@@ -213,7 +246,7 @@ with (
         refs = checkout.checkout(db,scope,cid,token)["source_fields"]
         assert len(refs) == 21, refs.keys()
         cmd = checkout.Action(action="save",source_fields=refs,profile=dict(tipo_perfil="negocio",
-            nombre_negocio="Ferretería Luna",whatsapp="0963410409",email="minos@ejemplo.com"))
+            nombre_negocio="Ferretería Luna",whatsapp="0963410409",email="luna@example.com"))
         row = checkout.checkout(db,scope,cid,token,cmd)["order"]
         assert row["profile"]["foto_url"].endswith("/2.webp") and row["profile"]["x"] == "@luna"
         assert db.execute("SELECT count(*) n FROM correction_witness").fetchone()["n"] >= 3
@@ -225,5 +258,5 @@ with (
                               provider="transfer", amount_cents=4025))
         path, payload = receiver.call_args.args
         assert path == "orders/bot-create"
-        assert all(payload[k] == payments[0][k] for k in memory.CARD_EXTRAS)
+        assert all(payload[k] == row["profile"][k] for k in memory.CARD_EXTRAS)
     print("OK 21 campos, testigos y entrega simulada de foto y 11 extras")

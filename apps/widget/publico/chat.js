@@ -154,9 +154,47 @@ async function render(snapshot) {
     }
   }
   renderPreviewCard();
+  renderEmailChoice(snapshot.email_choice);
   for (const a of pendingConfirm) {
     programarConfirmacionAclaracion(a);
   }
+}
+
+function renderEmailChoice(choice) {
+  const old = $("email-choice");
+  if (!choice) { old?.remove(); return; }
+  const panel = crear("article");
+  panel.id = "email-choice";
+  const question = "¿Quieres que publiquemos tu correo en la tarjeta para que las personas lo vean y puedan escribirte?";
+  const status = choice.publish === true ? "Visible en tu tarjeta" :
+    choice.publish === false ? "Solo para entrega. Tu correo está oculto en la vista previa. El pago automático queda en pausa porque la tarjeta y la entrega aún usan el mismo correo." : question;
+  panel.append(crear("span", status), crear("strong", choice.address));
+  for (const [publish, label] of [[true, "Sí, mostrar en mi tarjeta"], [false, "Solo para entrega"]]) {
+    if (choice.publish === publish) continue;
+    const button = crear("button", label);
+    button.type = "button";
+    button.disabled = busy || recording;
+    button.onclick = async () => {
+      if (busy || recording) return;
+      busy = true;
+      controls();
+      try {
+        const updated = await post(cid + "/email-choice", {field_id: choice.id, publish});
+        await render(updated);
+        aviso.textContent = "";
+      } catch (err) {
+        aviso.textContent = err.message === "409" ? "El correo cambió. Recarga y revisa la dirección." :
+          "No pudimos guardar tu elección. Inténtalo de nuevo.";
+      } finally {
+        busy = false;
+        controls();
+      }
+    };
+    panel.append(button);
+  }
+  old?.remove();
+  chat.insertBefore(panel, typing);
+  chat.scrollTop = chat.scrollHeight;
 }
 
 function previewFicha() {
@@ -266,6 +304,7 @@ function controls() {
   const hayFoto = !!pendingPhoto;
   campo.disabled = bloqueado || recording;
   $("pagar-btn").disabled = bloqueado || recording;
+  document.querySelectorAll("#email-choice button").forEach(b => b.disabled = bloqueado || recording);
   $("fotos").querySelectorAll("button").forEach(b => b.disabled = bloqueado);
   $("adjuntar").disabled = bloqueado || recording;
   $("camara").disabled = bloqueado || recording;
