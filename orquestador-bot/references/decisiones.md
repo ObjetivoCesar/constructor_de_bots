@@ -274,3 +274,4 @@ César respondió «Aprobado» a la solicitud de implementar el [recorrido S1](.
 
 ### Sesión 45 · Excepción operativa de César
 Autorizó construir S1–S11 de seguimiento en un bloque, ejecutar comprobaciones técnicas y desplegar en pruebas aisladas con validación personal conjunta al final. No autoriza producción, canales ni cierre funcional. Sin ADR nuevo.
+- Sesión 46 · Excepción puntual de César para diagnóstico de solo lectura del VPS y del turno reportado. No habilita operaciones posteriores, despliegue ni cambios de datos. Sin ADR.

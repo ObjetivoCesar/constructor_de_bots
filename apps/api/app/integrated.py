@@ -12,13 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from fastapi.encoders import jsonable_encoder as encode
 
-from app import follow_up, jev, memory as m, turn_recovery
+from app import field_clarification, follow_up, jev, memory as m, turn_recovery
 from app.checkout import Action, checkout
 from app.config import get_settings
 from app.knowledge import load_knowledge_catalog, source_reference
 from app.llm import generate_completion
 from app.memory import require
-from app.memory_contracts import Decision, Display, Selection, Send, Summary
+from app.memory_contracts import ClarificationDisplay, Decision, Display, Selection, Send, Summary
 
 
 def local(request: Request, response: Response):
@@ -164,8 +164,27 @@ def inspect_owned(db, contact, cid, after):
         JOIN conversation_turn t ON t.id=e.turn_id JOIN execution_trace x ON x.event_id=e.event_id
         WHERE t.conversation_id=%s AND e.seq>%s ORDER BY e.seq""",(cid,after)).fetchall()
     version=db.execute("SELECT library_version FROM conversation WHERE id=%s",(cid,)).fetchone()["library_version"]
+    latest_ctx = db.execute("""SELECT c.report FROM conversation_context c
+        JOIN conversation_turn t ON t.id=c.turn_id AND t.state='closed'
+        WHERE t.conversation_id=%s ORDER BY t.ordinal DESC LIMIT 1""",(cid,)).fetchone()
+    doubts = m.enrich_doubts(latest_ctx["report"].get("dudas", []) if latest_ctx else [], m.shown_clarifications(db, cid))
     return dict(contact=contact,turns=turns,events=events,messages=m.transcript(db,cid),
-                library_version=version,tags=m.tags(db,cid),fields=m.dossier(db,contact,cid))
+                library_version=version,tags=m.tags(db,cid),fields=m.dossier(db,contact,cid),
+                dudas=doubts,aclaraciones=m.active_clarifications(db,cid))
+
+
+@router.post("/{cid}/{tid}/clarification-shown")
+def clarification_shown(cid: UUID, tid: UUID, item: ClarificationDisplay, request: Request):
+    with jev.tx() as (db, s):
+        m.owner(db, request.cookies.get(COOKIE), cid)
+        try:
+            result = m.confirm_clarification_display(db, s, cid, tid, item.aclaracion_id, item.text)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+    notify = result.pop("_notify", False)
+    if notify:
+        m.notify_memory_updated()
+    return result
 
 
 @router.post("/{cid}/send")
@@ -409,7 +428,12 @@ class Pipeline:
         t = self.t
         with jev.tx() as (db,_):
             messages = m.transcript(db,t["conversation_id"])
+            current_dossier = m.dossier(db,t["contact_id"],t["conversation_id"])
         if t["state"]!="saved":
+            # AD-13: releer SIEMPRE prior_report fresco enriquecido con shown_clarifications actuales.
+            prior_ctx = m.previous(t)
+            prior_report = prior_ctx["report"]
+            prior_doubts = (prior_report or {}).get("dudas") or []
             def check(raw):
                 summary = Summary.model_validate_json(raw)
                 originals = {r["id"]:r["raw_text"] for r in messages}
@@ -418,42 +442,59 @@ class Pipeline:
                 require(messages[-2]["id"]==str(t["message_id"]) and messages[-2]["role"]=="user"
                         and messages[-2]["raw_text"]==t["raw_text"],"Mensaje de origen inconsistente")
                 prior = [r for r in messages[:-2] if r["role"]=="user"]
-                for key in ("etiquetas","datos"):
-                    current = []
-                    for entry in getattr(summary,key):
-                        require(entry.cita.strip(),f"Cita vacía en {key}")
-                        if entry.cita in t["raw_text"]:
-                            current.append(entry)
-                            continue
-                        refs = [r["id"] for r in prior if entry.cita in r["raw_text"]]
-                        require(refs,f"Cita de {key} sin respaldo literal del cliente")
-                        self.raw.setdefault("omitidos",[]).append(dict(tipo=key,cita=entry.cita,
-                            mensajes=refs,motivo="Cita de un turno anterior. No se registra como nueva."))
-                    setattr(summary,key,current)
-                user_texts = [x["raw_text"] for x in messages if x.get("role") == "user"]
-                valid_datos = []
-                for f in summary.datos:
-                    val = f.valor.strip()
-                    if val and (val in f.cita or any(val in txt for txt in user_texts)):
-                        valid_datos.append(f)
-                    else:
-                        self.raw.setdefault("omitidos", []).append(dict(
-                            tipo="dato", campo=f.campo, cita=f.cita,
-                            motivo="Valor de ficha sin respaldo literal en mensajes del cliente."
-                        ))
-                summary.datos = valid_datos
+                current_tags = []
+                for entry in summary.etiquetas:
+                    require(entry.cita.strip(),"Cita vacía en etiquetas")
+                    if entry.cita in t["raw_text"]:
+                        current_tags.append(entry)
+                        continue
+                    refs = [r["id"] for r in prior if entry.cita in r["raw_text"]]
+                    require(refs,"Cita de etiquetas sin respaldo literal del cliente")
+                    self.raw.setdefault("omitidos",[]).append(dict(tipo="etiquetas",cita=entry.cita,
+                        mensajes=refs,motivo="Cita de un turno anterior. No se registra como nueva."))
+                summary.etiquetas = current_tags
                 require(all(tag.nombre.strip() for tag in summary.etiquetas),"Etiqueta sin nombre")
-                require(len({f.campo for f in summary.datos})==len(summary.datos),"Campo de ficha duplicado")
+                evaluated = field_clarification.evaluate_turn_facts(
+                    turn=t,
+                    messages=messages,
+                    raw_facts=summary.datos,
+                    resolutions=summary.resoluciones,
+                    current_dossier=current_dossier,
+                    prior_doubts=prior_doubts,
+                )
+                if evaluated["omitted"]:
+                    self.raw.setdefault("omitidos",[]).extend(evaluated["omitted"])
+                if evaluated["incidents"]:
+                    self.raw.setdefault("incidentes",[]).extend(evaluated["incidents"])
+                    self.raw.setdefault("incidente",dict(
+                        codigo=evaluated["incidents"][0]["codigo"],
+                        etapa="historiador",
+                        resultado="rechazado_sin_guardar",
+                    ))
                 return summary.model_dump(mode="json")
-            prior_report = self.done["memoria"]["recuperado"]["report"]
             history = turn_recovery.history_input(messages,prior_report)
             out = self.model("historiador",history,check)
+            summary_obj = Summary(**out)
+            # AD-13: releer dossier justo antes de evaluar para minimizar ventana de carrera.
+            with jev.tx() as (db,_):
+                fresh_dossier = m.dossier(db,t["contact_id"],t["conversation_id"])
+            evaluated = field_clarification.evaluate_turn_facts(
+                turn=t,
+                messages=messages,
+                raw_facts=summary_obj.datos,
+                resolutions=summary_obj.resoluciones,
+                current_dossier=fresh_dossier,
+                prior_doubts=prior_doubts,
+            )
             self.begin("guardar",{"turno":t["id"]},out)
-            saved = m.save(t,Summary(**out),messages)
-            self.finish({"version":t["ordinal"]},saved)
+            saved = m.save(t,summary_obj,messages,evaluated=evaluated)
+            self.finish({"version":t["ordinal"],"dudas":len(saved.get("dudas") or []),
+                         "incidentes":evaluated["incidents"]},saved)
         self.begin("relectura",{"origen":"Transacción independiente"},{"turno":t["id"]})
         with jev.tx() as (db,_):
-            report = db.execute("SELECT report FROM conversation_context WHERE turn_id=%s",(t["id"],)).fetchone()["report"]
+            report_row = db.execute("SELECT report FROM conversation_context WHERE turn_id=%s",(t["id"],)).fetchone()
+            require(report_row is not None,"Falta el informe guardado para relectura")
+            report = report_row["report"]
             reread = m.transcript(db,t["conversation_id"])[-2:]
             require(reread==messages[-2:] and reread[0]["raw_text"]==t["raw_text"] and report["ultimo_cliente"]==reread[0] and
                     report["ultima_respuesta"]==reread[1] and report["version"]==t["ordinal"],"Cierre inconsistente")
@@ -466,10 +507,25 @@ class Pipeline:
                     and row["label"]==tag["nombre"] for row in tags) for tag in stored["extracted_fact"]),
                     "No se pudo cotejar una etiqueta")
                 for field in stored["product_dossier"]:
-                    row = db.execute("SELECT field_value,quote FROM product_dossier WHERE id=%s AND turn_id=%s",
+                    row = db.execute("SELECT field_value,quote,origen_resolucion,doubt_id FROM product_dossier WHERE id=%s AND turn_id=%s",
                                      (field["id"],t["id"])).fetchone()
-                    require(row and row["field_value"]==field["valor"] and row["quote"]==field["cita"],
+                    require(row and row["field_value"]==field["valor"] and row["quote"]==field["cita"]
+                            and row["origen_resolucion"]==field.get("origen_resolucion","literal")
+                            and row["doubt_id"]==field.get("doubt_id"),
                             "No se pudo cotejar un dato de ficha")
+            else:
+                # AD-13: aun al reanudar desde `saved` sin evento `guardar` en memoria,
+                # cotejar integridad real de filas del turno en PostgreSQL.
+                turn_dossier_rows = db.execute(
+                    "SELECT id,field_key,field_value,quote,origen_resolucion,doubt_id,evidence_chain FROM product_dossier WHERE turn_id=%s",
+                    (t["id"],)).fetchall()
+                for row in turn_dossier_rows:
+                    require(row["quote"] and row["field_value"], "Fila de ficha incompleta")
+                    if row["origen_resolucion"] == "posicion":
+                        require(row["doubt_id"] and row["evidence_chain"],
+                                "Fila posicional sin evidencia de 3 mensajes")
+                require(report.get("ultimo_cliente") and report.get("ultima_respuesta"),
+                        "Informe sin mensajes originales verificables")
         self.finish({"coincide":True},read=dict(conversation_message=reread,conversation_context=report,
                                                 product_dossier=fields,extracted_fact=tags))
         with jev.tx() as (db,_):

@@ -13,7 +13,7 @@ from typing import Literal
 
 from app import handoffs, integrated, jev, memory
 from app.config import get_settings
-from app.memory_contracts import Display, Send
+from app.memory_contracts import ClarificationDisplay, Display, Send
 from app.stt import normalize_audio_upload, transcribe_audio
 
 LOCAL = os.getenv("APP_ENV") == "local"
@@ -122,9 +122,25 @@ def session(request, db, scope, response=None):
 def snapshot(db, cid):
     last = db.execute("""SELECT id, state, request_id FROM conversation_turn
         WHERE conversation_id=%s ORDER BY ordinal DESC LIMIT 1""", (cid,)).fetchone()
-    messages = [{"id": m["id"], "role": m["role"], "text": m["raw_text"], "at": m["created_at"]}
+    messages = [{"id": m["id"], "turn_id": m["turn_id"], "role": m["role"], "text": m["raw_text"], "at": m["created_at"]}
                 for m in memory.transcript(db, cid)]
-    return {"conversation": cid, "last": last, "messages": messages}
+    return {"conversation": cid, "last": last, "messages": messages,
+            "aclaraciones": memory.active_clarifications(db, cid)}
+
+
+@router.post("/{cid}/{tid}/clarification-shown", dependencies=[Depends(available_slot)])
+def clarification_shown(cid: UUID, tid: UUID, item: ClarificationDisplay, request: Request):
+    with jev.tx() as (db, scope):
+        if session(request, db, scope)[0] != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        try:
+            result = memory.confirm_clarification_display(db, scope, cid, tid, item.aclaracion_id, item.text)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from None
+    notify = result.pop("_notify", False)
+    if notify:
+        memory.notify_memory_updated()
+    return result
 
 
 @router.post("/open")

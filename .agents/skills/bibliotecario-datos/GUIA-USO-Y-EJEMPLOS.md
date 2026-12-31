@@ -105,3 +105,75 @@ Es la **`v0.1.0` (el molde base)**. Cuando construyamos Contacto Digital y apare
 }
 ```
 *El servidor calcula `request_hash` para evitar guardar el mismo mensaje dos veces si hay un reintento.*
+
+---
+
+## 4. Guía exacta para conectar tu CRM a la base de datos (estado post-H5, migración `000010`)
+
+Esta sección documenta **exactamente qué leer, qué no leer y qué garantiza PostgreSQL** cuando tu CRM se conecte.
+
+### 4.1. Regla de oro de aislamiento (obligatoria en cada transacción)
+El CRM debe usar un rol **sin `BYPASSRLS`** (`all_readonly` para solo lectura o `all_app` si requiere escritura autorizada) y ejecutar en **cada transacción**:
+```sql
+BEGIN;
+SELECT set_config('app.company_id', '<company_uuid>', true);
+SELECT set_config('app.product_id', '<product_uuid>', true);
+-- Consultas aquí (solo verás datos de esa empresa y producto)
+COMMIT;
+```
+
+### 4.2. Tabla/vista oficial que debe leer el CRM
+
+| Necesidad del CRM | Objeto oficial | Qué garantiza | Qué evitar |
+|---|---|---|---|
+| **Ficha vigente del contacto** | **`v_crm_product_dossier`** | `security_invoker = true` (aplica RLS), 1 fila vigente por `(company_id, product_id, contact_id, field_key, finalidad)`, desempate determinista `created_at DESC, ordinal DESC, id DESC`. | No hagas `SELECT ... FROM product_dossier` sin `v_crm_product_dossier` ni uses `quote` como si fuera siempre el nombre elegido. |
+| **Historial de correcciones** | `correction_witness` | Valor previo, valor nuevo, motivo (acotado a `300` chars), `previous_id`/`next_id`, `authorized_role`. | No sobrescribas `product_dossier`; es append-only. |
+| **Dudas pendientes/resueltas e incidentes** | `conversation_context.report` (`jsonb`) | `report->'dudas'` (estado, candidatos, pregunta, `pregunta_opciones`, `resolucion`) y `report->'incidentes'` (`EXTRACCION_SIN_RESPALDO`). | No asumas que una duda abierta significa campo vacío o que `product_dossier` contiene candidatos no confirmados. |
+| **Aclaraciones tardías mostradas** | `turn_evidence` (`stage = 'aclaracion_mostrada'`, `status = 'succeeded'`) | Constancia única append-only de cuándo se mostró una aclaración tardía al cliente. | No mezcles aclaraciones no mostradas (`shown_at IS NULL`) como preguntas ya vistas. |
+| **Mensajes originales y etiquetas** | `conversation_message` + `extracted_fact` | Texto íntegro por autor (`user`/`assistant`) y etiquetas tentativas con cita literal (`EVO-013`). | No trates `extracted_fact` como dato confirmado de ficha. |
+
+### 4.3. Ejemplo real de fila en `v_crm_product_dossier` tras resolver `"el segundo"` (Caso B)
+```json
+{
+  "company_id": "11111111-1111-4111-8111-111111111111",
+  "product_id": "22222222-2222-4222-8222-222222222222",
+  "contact_id": "...",
+  "field_key": "empresa",
+  "field_value": "Motor Azul",
+  "quote": "el segundo",
+  "finalidad": "tarjeta",
+  "titular": "titular",
+  "origen_resolucion": "posicion",
+  "is_positional_selection": true,
+  "doubt_id": "duda_...",
+  "quote_warning": "quote contiene la selección literal (ej. el segundo); leer evidence_chain para el vínculo de 3 mensajes",
+  "evidence_chain": {
+    "doubt_id": "duda_...",
+    "campo": "empresa",
+    "finalidad": "tarjeta",
+    "origen": "posicion",
+    "posicion": 2,
+    "valor_elegido": "Motor Azul",
+    "mencion_original": [
+      { "valor": "Taller Norte", "mensaje_id": "<msg_T1>", "cita": "Taller Norte", "titular": "titular" },
+      { "valor": "Motor Azul", "mensaje_id": "<msg_T1>", "cita": "Motor Azul", "titular": "titular" }
+    ],
+    "pregunta_mostrada": {
+      "id": "resp_...",
+      "origen": "respuesta",
+      "opciones": ["Taller Norte", "Motor Azul"],
+      "message_id": "<msg_assistant_T1>",
+      "shown_at": "2026-12-30T22:00:00Z"
+    },
+    "seleccion_turn_id": "<turn_T2>",
+    "seleccion_message_id": "<msg_user_T2>",
+    "seleccion_cita": "el segundo"
+  }
+}
+```
+
+### 4.4. Qué sigue pendiente antes de conectar el CRM en producción
+1. **Re-auditoría adversarial** sobre las correcciones `AD-01`–`AD-19` de la sesión 49.
+2. **Prueba con DeepSeek real** y validación funcional personal de César.
+3. **Contratos JSON Schema `v0.2.0`** para elevar las validaciones Pydantic de `product_dossier`/`dudas`/`aclaracion_mostrada`/`follow_up` dentro de `write_request.json` y `read_request.json`.
+4. **Deudas pre-VPS ya registradas** (`BD-003`, `BD-009`): revocar `DELETE`/restringir permisos amplios de `all_app` y volver append-only `execution_trace` en PostgreSQL.

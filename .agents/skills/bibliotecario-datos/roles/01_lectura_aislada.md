@@ -20,6 +20,8 @@
 6. **`EMPTY` ≠ `ERROR`:** `EMPTY` exige `vacio: true`, `rows: []`, `nota` exclusiva y `human_translation_required: true`. `ERROR` exige `vacio: null`, `nota: null` y `error_code`.
 7. **Montos `DECIMAL` texto y `vigencia_hash`:** nunca float. `list_active_product_rules` y `search_knowledge_entries` exigen `vigencia_hash` tanto en `OK` como en `EMPTY`.
 8. **Consistencia en Capa 0:** comprobar `row_count == len(rows)` y unicidad de `key` dentro de `fields`.
+9. **Lectura de ficha vigente para el CRM (H5, migración `000010`):** consultar siempre **`v_crm_product_dossier`** (`security_invoker = true`, RLS activo por `company_id` y `product_id`, desempate determinista `created_at DESC, ordinal DESC, id DESC`). Si `is_positional_selection = true` (`origen_resolucion = 'posicion'`), **`quote`** contiene la selección literal del cliente (p. ej. `"el segundo"`) y la cadena completa de 3 mensajes (`mencion_original`, `pregunta_mostrada` con `opciones` y `shown_at`, `seleccion_message_id` y `seleccion_cita`) está en **`evidence_chain`**.
+10. **Lectura de dudas e incidentes (H5):** las dudas pendientes/resueltas y las incidencias técnicas (`EXTRACCION_SIN_RESPALDO`) viven en `conversation_context.report.dudas` y `conversation_context.report.incidentes`; las confirmaciones de aclaraciones tardías viven en `turn_evidence` (`stage = 'aclaracion_mostrada'`, `status = 'succeeded'`). `previous()` y `history_input()` **siempre** enriquecen y entregan `dudas_pendientes` al `historiador`, aunque el historial pese `< 180 KB`.
 
 ## Contratos
 

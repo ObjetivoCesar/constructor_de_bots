@@ -108,10 +108,84 @@ async function render(snapshot) {
     await bubble("hello", "assistant", hello + marca.saludo, Date.now());
     greeting = true;
   }
-  for (const msg of snapshot.messages) {
+  const clarifsByTurn = new Map();
+  for (const a of snapshot.aclaraciones || []) {
+    const list = clarifsByTurn.get(a.turn_id) || [];
+    list.push(a);
+    clarifsByTurn.set(a.turn_id, list);
+  }
+  const insertedClarifTurns = new Set();
+  const pendingConfirm = [];
+  for (const [idx, msg] of snapshot.messages.entries()) {
     const live = snapshot.last?.state === "generated" && msg === snapshot.messages.at(-1);
     await bubble(msg.id, msg.role, msg.text, msg.at, live);
+    const next = snapshot.messages[idx + 1];
+    // AD-14: intercalar aclaraciones tardías en su posición cronológica exacta.
+    const sameTurnNext = next && msg.turn_id && next.turn_id === msg.turn_id;
+    if (!sameTurnNext && msg.turn_id && clarifsByTurn.has(msg.turn_id)) {
+      for (const a of clarifsByTurn.get(msg.turn_id)) {
+        const key = "clarif:" + a.aclaracion_id;
+        await bubble(key, "assistant", a.texto, a.shown_at || Date.now(), !a.shown_at);
+        if (!a.shown_at && a.estado === "pendiente") pendingConfirm.push(a);
+      }
+      insertedClarifTurns.add(msg.turn_id);
+    }
   }
+  for (const [tid, list] of clarifsByTurn.entries()) {
+    if (insertedClarifTurns.has(tid)) continue;
+    for (const a of list) {
+      const key = "clarif:" + a.aclaracion_id;
+      await bubble(key, "assistant", a.texto, a.shown_at || Date.now(), !a.shown_at);
+      if (!a.shown_at && a.estado === "pendiente") pendingConfirm.push(a);
+    }
+  }
+  for (const a of pendingConfirm) {
+    programarConfirmacionAclaracion(a);
+  }
+}
+
+const aclaracionesConfirmadas = new Map();
+function programarConfirmacionAclaracion(a) {
+  const st = aclaracionesConfirmadas.get(a.aclaracion_id) || {done:false, inFlight:false, attempts:0};
+  if (st.done || st.inFlight || st.attempts >= 3) return;
+  const run = async () => {
+    const cur = aclaracionesConfirmadas.get(a.aclaracion_id) || st;
+    if (cur.done || cur.inFlight || cur.attempts >= 3) return;
+    if (main.inert || $("loader")) {
+      setTimeout(run, 150);
+      return;
+    }
+    if (document.hidden) {
+      document.addEventListener("visibilitychange", run, {once:true});
+      return;
+    }
+    if ($("panel").open) {
+      $("panel").addEventListener("close", run, {once:true});
+      return;
+    }
+    const parts = nodes.get("clarif:" + a.aclaracion_id) || [];
+    const spans = parts.filter(part => typeof part !== "string");
+    spans.at(-1)?.scrollIntoView({block:"nearest"});
+    await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const visibleText = parts.map(part => typeof part === "string" ? part : part.textContent).join("");
+    if (document.hidden || !spans.length || spans.some(node => !node.getClientRects().length) || visibleText !== a.texto) {
+      document.addEventListener("visibilitychange", run, {once:true});
+      return;
+    }
+    aclaracionesConfirmadas.set(a.aclaracion_id, {...cur, inFlight:true, attempts:cur.attempts + 1});
+    try {
+      await post(cid + "/" + a.turn_id + "/clarification-shown", {
+        aclaracion_id: a.aclaracion_id,
+        text: visibleText,
+      });
+      aclaracionesConfirmadas.set(a.aclaracion_id, {...cur, done:true, inFlight:false, attempts:cur.attempts + 1});
+    } catch {
+      const next = cur.attempts + 1;
+      aclaracionesConfirmadas.set(a.aclaracion_id, {done:false, inFlight:false, attempts:next});
+      if (next < 3) setTimeout(run, 2000 * next);
+    }
+  };
+  run();
 }
 
 async function displayed(reply) {

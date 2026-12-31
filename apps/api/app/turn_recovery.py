@@ -58,9 +58,29 @@ def restore_assistant(quote, prior):
 
 
 def history_input(messages, prior):
+    pending_doubts = [
+        {
+            "duda_id": d["id"],
+            "campo": d["campo"],
+            "finalidad": d.get("finalidad", "tarjeta"),
+            "motivo": d.get("motivo"),
+            "valor_previo": d.get("valor_previo"),
+            "candidatos": [{"valor": c["valor"], "mensaje_id": c["mensaje_id"], "cita": c["cita"]}
+                           for c in d.get("candidatos", [])],
+            "pregunta": d.get("pregunta"),
+            "pregunta_opciones": d.get("pregunta_opciones"),
+        }
+        for d in ((prior or {}).get("dudas") or [])
+        if d.get("estado") == "pendiente"
+    ]
     full = dict(transcripcion=messages)
+    if pending_doubts:
+        full["dudas_pendientes"] = pending_doubts
     if len(json.dumps(full,ensure_ascii=False,separators=(",",":"))) <= 180000:
         return full
     if not prior or prior["ultima_respuesta"]["id"]!=messages[-3]["id"]:
         raise ValueError("Informe anterior sin verificar")
-    return dict(informe_previo=prior, transcripcion=messages[-2:])
+    compact = dict(informe_previo=prior, transcripcion=messages[-2:])
+    if pending_doubts:
+        compact["dudas_pendientes"] = pending_doubts
+    return compact

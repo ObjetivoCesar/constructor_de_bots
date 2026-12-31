@@ -5,7 +5,8 @@ const base = "/api/local/memory";
 const names = {biblioteca:"Biblioteca",registro:"Registro del original",memoria:"Recuperación de memoria",jev:"Jev · seis preguntas",
   razonador:"Razonador",derivacion:"Otros destinos",comercial:"Comercial",fuentes:"Fuentes autorizadas",
   redactor:"Redactor Comercial",generada:"Respuesta almacenada",mostrada:"Confirmación del widget",
-  historiador:"Historiador",guardar:"Informe, etiquetas y ficha",relectura:"Relectura de PostgreSQL"};
+  historiador:"Historiador",guardar:"Informe, etiquetas y ficha",relectura:"Relectura de PostgreSQL",
+  aclaracion_mostrada:"Aclaración mostrada"};
 const prompts = ["jev","razonador","comercial","redactor","historiador"];
 const labels = {running:["…","En curso"],succeeded:["✓","Completado"],skipped:["–","Omitido"],failed:["!","Error"]};
 const tables = {contact:"Identidad ficticia de empresa",contact_identity:"Referencia local protegida",
@@ -72,6 +73,7 @@ function explain(panel,e) {
   if(e.status==="running"){el(panel,"p","En curso · todavía no hay resultado confirmado.");return;}
   if(e.status==="failed"){card("Este paso quedó pendiente",r.error);return;}
   if(r.revalidado)card("Resultado recuperado","Se validó de nuevo el evento "+r.revalidado+" sin otra llamada al modelo.");
+  for(const inc of r.incidentes||[])card("Incidencia técnica · "+inc.codigo,inc.motivo,inc.cita);
   for(const item of r.omitidos||[])card("Sin repetir · "+item.tipo,item.motivo,item.cita);
   if(e.stage==="registro")card("Original conservado","Releído desde conversation_message · "+read.PostgreSQL.id.slice(0,8)+" · El envío solo admite texto e identificador de reintento.",r.texto);
   if(e.stage==="biblioteca"){
@@ -126,10 +128,18 @@ function explain(panel,e) {
   if(e.stage==="guardar"){
     card("Informe guardado · versión "+r.version,"La ficha y las etiquetas se escribieron por separado.");
     for(const t of d.guardado.extracted_fact)card("Etiqueta · "+t.nombre,null,t.cita);
-    for(const f of d.guardado.product_dossier)card("Ficha · "+f.campo,f.valor,f.cita);
+    for(const f of d.guardado.product_dossier)card("Ficha · "+f.campo,f.valor+(f.origen_resolucion&&f.origen_resolucion!=="literal"?" ("+f.origen_resolucion+")":""),f.cita);
     for(const w of d.guardado.correction_witness)for(const c of w.field_changes)
       card("Corrección · "+c.field_name,c.previous.value+" → "+c.next.value);
-    for(const v of d.guardado.omitidos)card("Sin modificar",v);
+    for(const du of d.guardado.dudas||[]){
+      if(du.estado==="resuelta"&&du.resolucion){
+        card("Duda resuelta · "+du.campo,"Elegido: "+du.resolucion.valor+" ("+du.resolucion.origen+")",du.resolucion.seleccion_cita);
+      }else{
+        card("Duda pendiente · "+du.campo,du.motivo+" · "+(du.candidatos||[]).map(c=>c.valor).join(" / "),
+             du.pregunta?.opciones?.length?"Orden mostrado: "+du.pregunta.opciones.join(" → "):null);
+      }
+    }
+    for(const v of d.guardado.omitidos)card("Sin modificar",typeof v==="string"?v:(v.campo?v.campo+" · "+v.motivo:v.motivo));
   }
   if(e.stage==="relectura"){
     card("Versión "+read.conversation_context.version+" cotejada","El intercambio se volvió a leer desde PostgreSQL.",read.conversation_context.ultima_respuesta.raw_text);
@@ -194,7 +204,8 @@ function tracking(panel,turn,events){
 }
 function inspect(turn,events){
   const panel=$("article"),current=events.filter(e=>e.stage===stage),e=current.at(-1);
-  const key=[cid,selected,view,stage,e?.seq,data.tags.length,data.turns.at(-1)?.state,stage==="biblioteca"&&events.some(x=>x.stage==="redactor"&&x.status==="succeeded")].join("/");
+  const doubtsSig=(data.dudas||[]).map(d=>d.id+":"+d.estado+":"+(d.pregunta?.shown_at||"")).join(",");
+  const key=[cid,selected,view,stage,e?.seq,data.tags.length,doubtsSig,data.turns.at(-1)?.state,stage==="biblioteca"&&events.some(x=>x.stage==="redactor"&&x.status==="succeeded")].join("/");
   const articleKey=view==="tracking"?[cid,selected,view,data.events.at(-1)?.seq,data.turns.length].join("/"):key;
   if(articleKey===lastArticle)return;
   lastArticle=articleKey;panel.replaceChildren();panel.scrollTop=0;
@@ -225,6 +236,20 @@ function inspect(turn,events){
     el(panel,"p","Se conserva entre conversaciones del mismo contacto. Cada cambio queda en el turno que lo originó.");
     if(!Object.keys(data.fields).length)el(panel,"small","Sin datos declarados.");
     for(const [field,f] of Object.entries(data.fields))box(panel,field+" · "+f.field_value,f,true);
+    if((data.dudas||[]).length){
+      el(panel,"h3","Dudas y resoluciones de ficha");
+      for(const du of data.dudas){
+        const title=du.campo+" · "+(du.estado==="resuelta"?"Resuelta":"Pendiente")+" · "+du.motivo;
+        box(panel,title,{
+          estado:du.estado,
+          valor_previo:du.valor_previo,
+          candidatos:du.candidatos,
+          pregunta_mostrada:du.pregunta?{origen:du.pregunta.origen,opciones_en_orden:du.pregunta.opciones,
+            shown_at:du.pregunta.shown_at,texto:du.pregunta.texto,reformulaciones:du.pregunta.reformulaciones}:null,
+          resolucion:du.resolucion||null,
+        },true);
+      }
+    }
   }else if(e){
     el(panel,"h3",names[stage]);
     el(panel,"small",time(e.created_at)+" Bogotá · "+labels[e.status][1]+" · evento "+e.seq);
@@ -301,16 +326,45 @@ function render(){
   if(turn)turns.value=selected;
   const msgs=$("#messages");
   const atBottom=msgs.scrollHeight-msgs.scrollTop-msgs.clientHeight<60;
-  const signature=data.messages.map(m=>m.id+m.shown_at).join()+cid;
+  const signature=[cid,...data.messages.map(m=>m.id+":"+(m.shown_at||"")),...(data.aclaraciones||[]).map(a=>a.aclaracion_id+":"+(a.shown_at||""))].join("|");
   if(msgs.dataset.signature!==signature){
     msgs.dataset.signature=signature;msgs.replaceChildren();
     if(!data.messages.length)el(msgs,"p","Inicia una conversación. Aquí verás los mensajes originales y la hora de cada intervención.","empty");
-    for(const m of data.messages){
-      if(m.role==="assistant"){replyBubbles(msgs,m);continue;}
-      const b=el(msgs,"button",null,"bubble "+m.role);b.dataset.mid=m.id;b.dataset.tid=m.turn_id;
-      el(b,"small",(m.role==="user"?"Tú":"Alejandra")+" · T"+m.ordinal+" · "+time(m.created_at)+
-        (m.role==="assistant"?(m.shown_at?" · Mostrada":" · Sin confirmar"):""));
-      el(b,"span",m.raw_text);b.onclick=()=>choose(m.turn_id,m.role==="user"?"registro":"generada");
+    const clarifsByTurn=new Map();
+    for(const a of data.aclaraciones||[]){
+      const list=clarifsByTurn.get(a.turn_id)||[];
+      list.push(a);
+      clarifsByTurn.set(a.turn_id,list);
+    }
+    const renderedClarifTurns=new Set();
+    for(const [idx,m] of data.messages.entries()){
+      if(m.role==="assistant")replyBubbles(msgs,m);
+      else{
+        const b=el(msgs,"button",null,"bubble "+m.role);b.dataset.mid=m.id;b.dataset.tid=m.turn_id;
+        el(b,"small",(m.role==="user"?"Tú":"Alejandra")+" · T"+m.ordinal+" · "+time(m.created_at));
+        el(b,"span",m.raw_text);b.onclick=()=>choose(m.turn_id,"registro");
+      }
+      const next=data.messages[idx+1];
+      if((!next||next.turn_id!==m.turn_id)&&clarifsByTurn.has(m.turn_id)){
+        for(const a of clarifsByTurn.get(m.turn_id)){
+          const b=el(msgs,"button",null,"bubble assistant clarification");
+          b.dataset.clarifId=a.aclaracion_id;b.dataset.tid=a.turn_id;
+          el(b,"small","Alejandra · Aclaración T"+(a.turn_ordinal||m.ordinal)+(a.shown_at?" · Mostrada":" · Sin confirmar"));
+          el(b,"span",a.texto);
+          b.onclick=()=>choose(a.turn_id,a.shown_at?"aclaracion_mostrada":"guardar");
+        }
+        renderedClarifTurns.add(m.turn_id);
+      }
+    }
+    for(const [tid,list] of clarifsByTurn.entries()){
+      if(renderedClarifTurns.has(tid))continue;
+      for(const a of list){
+        const b=el(msgs,"button",null,"bubble assistant clarification");
+        b.dataset.clarifId=a.aclaracion_id;b.dataset.tid=a.turn_id;
+        el(b,"small","Alejandra · Aclaración"+(a.shown_at?" · Mostrada":" · Sin confirmar"));
+        el(b,"span",a.texto);
+        b.onclick=()=>choose(a.turn_id,a.shown_at?"aclaracion_mostrada":"guardar");
+      }
     }
     if(atBottom||busy)msgs.scrollTop=msgs.scrollHeight;
   }
@@ -345,6 +399,30 @@ function refresh(){
   queue=queue.catch(()=>{}).then(readSnapshot);
   return queue;
 }
+const clarifState=new Map();
+async function confirmClarifications(){
+  if(publicView||!cid||!data?.aclaraciones?.length)return;
+  const nowMs=Date.now();
+  for(const a of data.aclaraciones){
+    if(a.shown_at||a.estado!=="pendiente")continue;
+    const st=clarifState.get(a.aclaracion_id)||{attempts:0,nextAt:0,done:false};
+    if(st.done||st.attempts>=3||nowMs<st.nextAt)continue;
+    const node=$('[data-clarif-id="'+a.aclaracion_id+'"]');
+    if(document.hidden||!node||!node.isConnected||!node.getClientRects().length)continue;
+    const spanText=node.querySelector("span")?.textContent;
+    if(spanText!==a.texto)continue;
+    clarifState.set(a.aclaracion_id,{...st,attempts:st.attempts+1,nextAt:nowMs+10000});
+    try{
+      await api("/"+cid+"/"+a.turn_id+"/clarification-shown",{aclaracion_id:a.aclaracion_id,text:spanText});
+      clarifState.set(a.aclaracion_id,{attempts:st.attempts+1,nextAt:0,done:true});
+    }catch(err){
+      const nextAttempts=st.attempts+1;
+      const delay=Math.min(30000,3000*(2**nextAttempts));
+      clarifState.set(a.aclaracion_id,{attempts:nextAttempts,nextAt:Date.now()+delay,done:false});
+      if(nextAttempts>=3)notice("No se pudo confirmar la aclaración mostrada: "+err.message,true);
+    }
+  }
+}
 async function readSnapshot(){
   if(!cid)return;
   const target=cid,version=++seq,after=cursor;
@@ -357,6 +435,7 @@ async function readSnapshot(){
   snap.events=[...(data?.events||[]),...snap.events];
   cursor=snap.events.at(-1)?.seq||0;data=snap;
   render();
+  if(!publicView)setTimeout(()=>{confirmClarifications();},0);
 }
 async function openConversation(id){
   data=null;cursor=0;selected=stage=null;cid=id;lastArticle="";follow=true;

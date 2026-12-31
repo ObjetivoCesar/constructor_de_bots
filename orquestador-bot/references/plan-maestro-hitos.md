@@ -112,6 +112,12 @@ Nota de alcance: **OCR/imágenes queda fuera de 4.1** y se evaluará en un micro
 
 ## Hito 5 — Conocimiento y razonamiento de Contacto Digital
 
+**Sesión 49 · H5 Aclaración de ficha: `AD-01`–`AD-18` corregidos, migración `000010` y skill `bibliotecario-datos` actualizados.** Ver [sesión 49](../historial-sesiones/SESION-2026-12-30-49.md) y `EVO-077`. Verificado en PG 18 desechable (13/13 adversarial, regresiones S1/recuperación, Playwright en `memoria.html` y `publico/chat.html`). Pendiente re-auditoría adversarial, aplicar `000010`/reconstruir `all_local_api`, DeepSeek real y validación de César antes de conectar al CRM o desplegar.
+
+**Sesión 48 · [Plan de aclaración de ficha](../insumos-referencia/PLAN-H5-ACLARACION-FICHA.md).** Profundiza el recorrido de la sesión 47 y fija criterios de aceptación. Sin ejecución.
+
+**Sesión 47 · Propuesta en revisión.** [Aclaración de ficha · vista y fuente SVG](../insumos-referencia/H5-aclaracion-ficha.svg). [Casos de prueba](../historial-sesiones/SESION-2026-12-30-47.md).
+
 **Sesión 42 · Biblioteca comercial única.** Implementada y comprobada en aislamiento con respuestas simuladas. Guardado y relectura en PostgreSQL temporal verificados. Pendiente validación funcional de César. Hito abierto.
 
 ### 5.6.1-H01 · Información disponible al comenzar un turno
