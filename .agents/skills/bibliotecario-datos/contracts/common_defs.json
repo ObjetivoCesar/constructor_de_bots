@@ -39,12 +39,12 @@
     "readable_field_key": {
       "type": "string",
       "description": "Permite leer metadatos temporales como created_at o updated_at en read_response.",
-      "pattern": "^[a-z][a-z0-9_]{1,50}$"
+      "pattern": "^(?:x|[a-z][a-z0-9_]{1,50})$"
     },
     "writable_field_key": {
       "type": "string",
       "description": "Bloquea claves reservadas o de aislamiento en escrituras y correcciones.",
-      "pattern": "^[a-z][a-z0-9_]{1,50}$",
+      "pattern": "^(?:x|[a-z][a-z0-9_]{1,50})$",
       "not": {
         "enum": [
           "id",

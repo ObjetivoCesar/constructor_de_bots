@@ -40,7 +40,11 @@ class Tag(Closed):
     cita: str = Field(min_length=1, max_length=500)
 
 
-FIELD_KEY = Literal["nombre","empresa","profesion","ciudad","telefono","correo","cargo","direccion","web"]
+FIELD_KEY = Literal[
+    "nombre","empresa","profesion","ciudad","telefono","correo","cargo","direccion","web",
+    "bio","productos_servicios","etiquetas","google_business",
+    "instagram","facebook","linkedin","tiktok","youtube","x","menu_digital",
+]
 FINALIDAD_KEY = Literal["tarjeta"]
 
 

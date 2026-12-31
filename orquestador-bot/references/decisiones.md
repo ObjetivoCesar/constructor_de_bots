@@ -275,3 +275,14 @@ César respondió «Aprobado» a la solicitud de implementar el [recorrido S1](.
 ### Sesión 45 · Excepción operativa de César
 Autorizó construir S1–S11 de seguimiento en un bloque, ejecutar comprobaciones técnicas y desplegar en pruebas aisladas con validación personal conjunta al final. No autoriza producción, canales ni cierre funcional. Sin ADR nuevo.
 - Sesión 46 · Excepción puntual de César para diagnóstico de solo lectura del VPS y del turno reportado. No habilita operaciones posteriores, despliegue ni cambios de datos. Sin ADR.
+
+### Sesión 49 · Dirección de César sobre comprobante de transferencia y vista previa iPhone
+- **Extras incluidos en \$35:** redes sociales, Google Maps, menú/catálogo, descripción, productos/servicios y etiquetas forman parte de Contacto Digital (\$35); ALL los captura y envía al puente `orders/bot-create` para que ActivaQR construya la vCard/tarjeta y envíe el correo.
+- **Vista previa independiente:** construida en código HTML/CSS (`apps/widget/publico/vcard-preview.js` y `vcard-preview.css`), estilo iPhone limpio, nunca con API de imágenes IA.
+- **Transferencias (actualiza intención de sesión 24/26, pendiente de integración con Abel):** PayPhone y PayPal se confirman por webhook; en transferencia, el cliente sube el comprobante y **ALL lo reenvía al software de ActivaQR** para que **Abel** ejecute el análisis OCR (pagador, fecha, monto), emita/ajuste estado y permita seguimiento de verificación posterior (10/20 min). ALL no simula OCR ni acredita pagos por cuenta propia. Sin despliegue automático (César despliega).
+
+## Sesión 50 · 2026-12-30 · Revisión previa al VPS
+- Nota de verificación, sin nueva ADR. El envío de extras y el circuito de comprobantes definidos en la sesión 49 siguen pendientes de integración. César conserva el despliegue manual.
+
+## Sesión 51 · 2026-12-30 · Ficha de Contacto Digital
+- Alcance indicado por César. Corrección de la ficha previa por conversación. La edición de una tarjeta emitida y el reenvío de la vCard quedan para soporte posterior. Sin ADR nueva ni aprobación de hito.

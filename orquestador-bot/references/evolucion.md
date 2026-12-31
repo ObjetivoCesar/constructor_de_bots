@@ -8,6 +8,10 @@
 
 - EVO-077 · Sesión 49 (Correcciones `AD-01`–`AD-18` + `v_crm_product_dossier` + skill `bibliotecario-datos`). Se añadió migración `20261230000010_h5_dossier_evidence.sql` (`finalidad`, `titular`, `origen_resolucion`, `doubt_id`, `evidence_chain`, `CHECK` posicional y vista oficial `v_crm_product_dossier` con `security_invoker=true` + `quote_warning`). Corregidos `history_input` (`dudas_pendientes` siempre), orden en `titular_ambiguo`, límites de palabra/spans/oración interrogativa en `question_order`, rectificación léxica determinista, invalidación de pregunta vieja ante concurrencia (`t_o3`), bloqueo paso 2/3 (`AD-08`), `"duda_id":"null"`/`strict=True`, Caso I sin fallback `user_text`, SSE post-`COMMIT`, `Pipeline.close()` resiliente, prompts unificados e intercalado cronológico en ambos widgets. Skill `bibliotecario-datos` actualizada para conexión CRM (`SKILL.md`, roles 01/02, `GUIA-USO-Y-EJEMPLOS.md` §4, `errores.md` `BD-010`/`BD-011`). Verificado técnicamente en PG 18 desechable y Playwright en `memoria.html` + `publico/chat.html`. Pendiente re-auditoría adversarial, `all_local_api`/`000010` y DeepSeek real.
 
+- EVO-078 · Sesión 49 (Puente seguro de fotos/logos + vista previa HTML/CSS sin IA). En vez de usar API de generación de imágenes (cara, lenta y propensa a deformar teléfonos/correos), la vista previa tipo Google Contacts se renderiza en HTML/CSS puro desde `snapshot().ficha` (`textContent`, $0, instantánea, exacta). Subida de fotos protegida en backend (`photo_bridge.py`: magic bytes, máx. 2 MB, HMAC `photo_token`, gate `ACTIVAQR_UPLOAD_ENABLED=0`) con compresión Canvas en navegador (WebP q80 máx. 1200×1200) y testigo al reemplazar `foto_url`. Propuesta pendiente de César (contradice regla sesión 24/26): emitir Contacto Digital inmediatamente al subir comprobante de transferencia con revisión a los 10/20 min.
+
+- EVO-079 · Sesión 49 (Componente independiente iPhone + 11 campos del plan \$35 + comprobante hacia ActivaQR). Extraída la vista previa a `vcard-preview.js` / `vcard-preview.css` (estilo iOS Contacts, reusable, sin dependencias ni IA). Añadidos `bio`, `productos_servicios`, `etiquetas`, `google_business`, `instagram`, `facebook`, `linkedin`, `tiktok`, `youtube`, `x`, `menu_digital` a `FIELD_KEY`, `FIELD_LABELS`, `PREVIEW_KEYS` y `prompt-historiador.md`. Registrada dirección de César: OCR/auditoría del comprobante de transferencia vive en ActivaQR (Abel); ALL reenvía el comprobante y agenda seguimiento de 10/20 min. Regresión H5 (13/13) y Playwright OK. Sin commit ni despliegue.
+
 Este documento conserva la historia de las ideas importantes. Añade iteraciones; no borres intentos fallidos. Si el registro crece, se podrá dividir por producto conservando los identificadores.
 
 ## Estados
@@ -617,3 +621,9 @@ César replantea las diez rutas tentativas para separar el trabajo de cada área
 - EVO-085 · Sesión 46 · Dos valores literales de empresa en un mensaje pueden reflejar una duda legítima. La respuesta ya pedía aclaración, pero la restricción de unicidad bloqueó el cierre antes de poder recibirla.
 - EVO-086 · Sesión 47 · César propone preguntar ante alternativas incompatibles. Vincular la respuesta a la pregunta ya presentada y distinguir una rectificación explícita de una duda.
 - EVO-087 · Sesión 48 · Para justificar «el segundo» se propone vincular mención original, orden visible y respuesta. Invertir únicamente el orden de extracción no debe cambiar la selección.
+
+## Sesión 50 · 2026-12-30 · Revisión previa al VPS
+- La prueba con Instagram de la sesión 49 no cubría X. Fact acepta x y write_request la rechaza. Probar cada clave en captura, escritura y entrega por separado.
+
+## Sesión 51 · 2026-12-30 · Ficha de Contacto Digital
+- Probar la ficha completa reveló un límite de 20 referencias para 21 campos. La vista previa ahora permite contrastar el valor de cada red y distinguir el comprobante de una foto pública antes de transmitirla.

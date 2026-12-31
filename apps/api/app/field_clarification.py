@@ -31,6 +31,17 @@ FIELD_LABELS = {
     "cargo": "cargo",
     "direccion": "dirección",
     "web": "sitio web",
+    "bio": "descripción",
+    "productos_servicios": "productos y servicios",
+    "etiquetas": "etiquetas",
+    "google_business": "Google Maps",
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "linkedin": "LinkedIn",
+    "tiktok": "TikTok",
+    "youtube": "YouTube",
+    "x": "X",
+    "menu_digital": "menú o catálogo",
 }
 
 REFORMULATION_TEXT = "¿Me escribes el nombre exacto que quieres mostrar?"

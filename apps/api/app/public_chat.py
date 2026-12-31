@@ -1,5 +1,6 @@
 """Adaptador de texto público. La sesión determina el contacto y el historial."""
 import os
+from urllib.parse import urlsplit
 import secrets
 from collections import deque
 from threading import BoundedSemaphore, Lock
@@ -11,10 +12,20 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, 
 from pydantic import BaseModel, ConfigDict
 from typing import Literal
 
-from app import handoffs, integrated, jev, memory
+import hashlib
+from app import handoffs, integrated, jev, memory, photo_bridge
 from app.config import get_settings
 from app.memory_contracts import ClarificationDisplay, Display, Send
 from app.stt import normalize_audio_upload, transcribe_audio
+
+PREVIEW_KEYS = (
+    "nombre", "empresa", "telefono", "correo", "direccion", "web",
+    "profesion", "cargo", "ciudad", *memory.CARD_EXTRAS,
+)
+
+
+class PublicSend(Send):
+    photo_token: str | None = None
 
 LOCAL = os.getenv("APP_ENV") == "local"
 COOKIE = "all_chat_session"
@@ -119,13 +130,70 @@ def session(request, db, scope, response=None):
     return cid, memory.owner(db, token, cid), None, None
 
 
-def snapshot(db, cid):
+def snapshot(db, cid, contact=None):
     last = db.execute("""SELECT id, state, request_id FROM conversation_turn
         WHERE conversation_id=%s ORDER BY ordinal DESC LIMIT 1""", (cid,)).fetchone()
     messages = [{"id": m["id"], "turn_id": m["turn_id"], "role": m["role"], "text": m["raw_text"], "at": m["created_at"]}
                 for m in memory.transcript(db, cid)]
+    if contact is None:
+        row = db.execute("SELECT contact_id FROM conversation WHERE id=%s", (cid,)).fetchone()
+        contact = row["contact_id"] if row else None
+    ficha = {}
+    if contact is not None:
+        raw_fields = memory.dossier(db, contact, cid) or {}
+        ficha = {k: raw_fields[k]["field_value"] for k in PREVIEW_KEYS if k in raw_fields}
     return {"conversation": cid, "last": last, "messages": messages,
-            "aclaraciones": memory.active_clarifications(db, cid)}
+            "aclaraciones": memory.active_clarifications(db, cid),
+            "ficha": ficha,
+            "upload_enabled": photo_bridge.upload_enabled(),
+            "chat_extras_enabled": os.getenv("ACTIVAQR_CHAT_EXTRAS_ENABLED") == "1"}
+
+
+@router.post("/{cid}/photo", dependencies=[Depends(available_slot)])
+def upload_chat_photo(cid: UUID, request: Request, file: UploadFile = File(...)):
+    """Valida tipo real (magic bytes) y tamaño; reenvía a ActivaQR /api/upload si está habilitado."""
+    with jev.tx() as (db, scope):
+        current, contact, _, fallback_name = session(request, db, scope)
+        if current != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        profile = _payment_profile(db, contact, cid, fallback_name)
+    raw = file.file.read(photo_bridge.MAX_PHOTO_BYTES + 1)
+    if not raw:
+        raise HTTPException(422, "La imagen está vacía.")
+    if len(raw) > photo_bridge.MAX_PHOTO_BYTES:
+        raise HTTPException(413, "La imagen supera el máximo de 2 MB tras compresión.")
+    try:
+        raw, mime, ext = photo_bridge.clean_image(raw)
+    except ValueError:
+        raise HTTPException(415, "No pudimos leer la foto. Elige otra imagen JPEG, PNG o WebP.") from None
+    if len(raw) > photo_bridge.MAX_PHOTO_BYTES:
+        raise HTTPException(413, "La imagen optimizada supera los 2 MB.")
+    sha = hashlib.sha256(raw).hexdigest()
+    slug = photo_bridge.safe_slug(profile.get("name"), cid)
+    if not photo_bridge.upload_enabled():
+        return {
+            "uploaded": False,
+            "simulated": True,
+            "url": None,
+            "photo_token": None,
+            "mime": mime,
+            "bytes": len(raw),
+            "slug": slug,
+        }
+    try:
+        url = photo_bridge.forward_to_activaqr(raw, ext, mime, slug)
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(502, "No se pudo subir la imagen a ActivaQR. Intenta de nuevo.") from None
+    token = photo_bridge.sign_photo_token(cid, url, sha)
+    return {
+        "uploaded": True,
+        "simulated": False,
+        "url": url,
+        "photo_token": token,
+        "mime": mime,
+        "bytes": len(raw),
+        "slug": slug,
+    }
 
 
 @router.post("/{cid}/{tid}/clarification-shown", dependencies=[Depends(available_slot)])
@@ -153,15 +221,27 @@ def open_chat(request: Request, response: Response):
 
 
 @router.post("/{cid}/send")
-def send(cid: UUID, item: Send, request: Request):
+def send(cid: UUID, item: PublicSend, request: Request):
     if not item.text.strip() or "\x00" in item.text:
         raise HTTPException(422)
     with jev.tx() as (db, scope):
-        current, _, aid, _ = session(request, db, scope)
+        current, contact, aid, _ = session(request, db, scope)
         if current != cid:
             raise HTTPException(409)
-        memory.register(db, scope, cid, item, attribution_id=aid)
-        return snapshot(db, cid)
+        photo_url = None
+        if item.photo_token:
+            try:
+                photo_url = photo_bridge.verify_photo_token(cid, item.photo_token)
+            except ValueError as exc:
+                raise HTTPException(409, str(exc)) from None
+        tid = memory.register(db, scope, cid, Send(request_id=item.request_id, text=item.text), attribution_id=aid)
+        if photo_url:
+            msg_row = db.execute(
+                "SELECT id FROM conversation_message WHERE turn_id=%s AND role='user'", (tid,)
+            ).fetchone()
+            if msg_row:
+                memory.save_photo_field(db, scope, cid, tid, msg_row["id"], contact, photo_url)
+        return snapshot(db, cid, contact)
 
 
 @router.post("/{cid}/audio", dependencies=[Depends(available_slot)])
@@ -254,11 +334,13 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
         if current != cid:
             raise HTTPException(409, "La sesión no coincide.")
         profile = _payment_profile(db, contact, cid, name)
-    if not profile["email"] or not profile["whatsapp"]:
-        raise HTTPException(
-            422,
-            "Primero envía tu correo y WhatsApp público en el chat para generar tu link de pago.",
-        )
+        # Solo habilitar cuando el receptor del chat admita estos campos.
+        extras = (memory.card_extras(memory.dossier(db, contact, cid))
+                  if os.getenv("ACTIVAQR_CHAT_EXTRAS_ENABLED") == "1" else {})
+    missing = [label for key, label in (("email", "tu correo"), ("whatsapp", "tu WhatsApp público"))
+               if not profile[key]]
+    if missing:
+        raise HTTPException(422, "Vuelve al chat y escribe " + " y ".join(missing) + " para continuar.")
     order_id = _payment_order_id(cid)
     payload = {
         "order_id": order_id,
@@ -266,6 +348,7 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
         "name": profile["name"],
         "email": profile["email"],
         "whatsapp": profile["whatsapp"],
+        **extras,
     }
     try:
         res = httpx.post(
@@ -283,7 +366,17 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
     if res.status_code >= 400 or not isinstance(data, dict) or not data.get("success"):
         msg = data.get("error") if isinstance(data, dict) else None
         raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.")
+    if data.get("order_id", order_id) != order_id or data.get("method", body.method) != body.method:
+        raise HTTPException(502, "El enlace no corresponde a tu pedido.")
     raw_url = data.get("payment_url")
+    if body.method == "transfer":
+        try:
+            link = urlsplit(raw_url if isinstance(raw_url, str) else "")
+        except ValueError:
+            link = None
+        if (not link or link.scheme != "https" or link.netloc.lower() not in
+                {"activaqr.com", "www.activaqr.com", urlsplit(base_url).netloc.lower()}):
+            raise HTTPException(502, "No hay un enlace seguro para el comprobante. No lo adjuntes como foto.")
     payment_url = (
         _normalize_payphone_url(raw_url, base_url)
         if body.method == "payphone"
@@ -320,11 +413,12 @@ def check_payment_status(cid: UUID, request: Request):
         data = res.json() if res.content else {}
     except (httpx.HTTPError, ValueError):
         raise HTTPException(502, "No se pudo verificar el pago en ActivaQR.") from None
-    if res.status_code >= 400 or not isinstance(data, dict):
+    if (not res.is_success or not isinstance(data, dict) or
+            not isinstance(data.get("verified"), bool) or data.get("order_id", order_id) != order_id):
         raise HTTPException(502, "No se pudo verificar el estado del pago.")
     return {
         "order_id": data.get("order_id", order_id),
-        "verified": bool(data.get("verified")),
+        "verified": data["verified"],
         "payments": data.get("payments") or [],
     }
 

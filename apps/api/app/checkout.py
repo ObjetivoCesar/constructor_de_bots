@@ -38,7 +38,7 @@ class Action(BaseModel):
     version_id: UUID | None = None
     profile: Profile | None = None
     provider: Literal["transfer","paypal","payphone"] | None = None
-    source_fields: dict[str, UUID] = Field(default_factory=dict,max_length=20)
+    source_fields: dict[str, UUID] = Field(default_factory=dict,max_length=21)
 
 
 def check(condition, message="La operación no coincide con el pedido.", status=409):
@@ -226,6 +226,7 @@ def checkout(db,scope,cid,token,cmd=None):
             check(not row or not row["started_at"],"Ya hay un pago en curso.")
             check(cmd.profile and cmd.model_dump(mode="json")["source_fields"]==refs,"La ficha cambió. Vuelve a revisarla.")
             profile=validate_profile(cmd.profile)
+            profile.update(memory.card_extras(fields))
             if not row or profile!=row["profile"] or refs!=row["source_fields"]:
                 row=db.execute("""INSERT INTO checkout_version
                     (id,company_id,product_id,conversation_id,version,profile,source_fields)

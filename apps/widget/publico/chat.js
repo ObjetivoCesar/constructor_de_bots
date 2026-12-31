@@ -46,6 +46,11 @@ const expired = new URLSearchParams(location.search).get("handoff") === "expired
 const nodes = new Map();
 let cid, pending, busy = false, recording = false;
 let greeting, recorder = null, audioStream = null, audioChunks = [];
+let pendingPhoto = null; // {blob, previewUrl, mime, name, localUrl}
+let lastFicha = {};
+let localPhotoUrl = null;
+let extrasEnabled = false;
+let uploadEnabled = false;
 const storageKey = () => "chat-pending-" + cid;
 
 async function post(path, body) {
@@ -103,6 +108,15 @@ async function render(snapshot) {
     throw new Error("session");
   }
   cid = snapshot.conversation;
+  uploadEnabled = snapshot.upload_enabled === true;
+  extrasEnabled = snapshot.chat_extras_enabled === true;
+  if (snapshot.ficha && typeof snapshot.ficha === "object") {
+    lastFicha = snapshot.ficha;
+    if (uploadEnabled && lastFicha.foto_url && localPhotoUrl) {
+      URL.revokeObjectURL(localPhotoUrl);
+      localPhotoUrl = null;
+    }
+  }
   if (!greeting) {
     const hello = snapshot.name ? "¡Hola, " + snapshot.name + "! " : "¡Hola! ";
     await bubble("hello", "assistant", hello + marca.saludo, Date.now());
@@ -139,9 +153,49 @@ async function render(snapshot) {
       if (!a.shown_at && a.estado === "pendiente") pendingConfirm.push(a);
     }
   }
+  renderPreviewCard();
   for (const a of pendingConfirm) {
     programarConfirmacionAclaracion(a);
   }
+}
+
+function previewFicha() {
+  const f = Object.assign({}, lastFicha);
+  if (localPhotoUrl) f.foto_url = localPhotoUrl;
+  return f;
+}
+
+function abrirFicha() {
+  mostrar(window.VCardPreview.create(previewFicha(), {onEdit() {
+    $("panel").close();
+    aviso.textContent = "Escribe el dato correcto. Por ejemplo, «Me equivoqué, mi nombre es Ana».";
+    campo.focus();
+  }}));
+}
+
+function renderPreviewCard() {
+  if (!window.VCardPreview) return;
+  const f = previewFicha();
+  const norm = window.VCardPreview.normalize(f);
+  const btn = $("preview-btn");
+  if (btn) btn.hidden = !norm.ready;
+  const old = document.getElementById("vcard-compact-slot");
+  if (!norm.ready) {
+    old?.remove();
+    return;
+  }
+  const openFull = abrirFicha;
+  const card = window.VCardPreview.create(f, { compact: true, onOpen: openFull });
+  card.id = "vcard-compact-slot";
+  if (old) old.replaceWith(card);
+  else chat.insertBefore(card, typing);
+}
+if ($("preview-btn")) {
+  $("preview-btn").onclick = () => {
+    if (!window.VCardPreview) return;
+    const f = previewFicha();
+    if (window.VCardPreview.normalize(f).ready) abrirFicha();
+  };
 }
 
 const aclaracionesConfirmadas = new Map();
@@ -209,13 +263,16 @@ async function displayed(reply) {
 function controls() {
   const bloqueado = busy || !retomar.hidden || !cid;
   const hayTexto = !!campo.value.trim();
+  const hayFoto = !!pendingPhoto;
   campo.disabled = bloqueado || recording;
+  $("pagar-btn").disabled = bloqueado || recording;
+  $("fotos").querySelectorAll("button").forEach(b => b.disabled = bloqueado);
   $("adjuntar").disabled = bloqueado || recording;
   $("camara").disabled = bloqueado || recording;
   $("mic-btn").disabled = bloqueado;
   $("mic-btn").classList.toggle("grabando", recording);
   $("mic-btn").setAttribute("aria-label", recording ? "Detener y enviar audio" : "Grabar audio");
-  $("enviar").disabled = bloqueado || recording || !hayTexto;
+  $("enviar").disabled = bloqueado || recording || (!hayTexto && !hayFoto);
 }
 function ajustarCampo() {
   const alFinal = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 40;
@@ -256,6 +313,7 @@ async function avanzar() {
     if (!pending || retomar.dataset.resume) {
       snapshot = await post("open");
       await render(snapshot);
+      restaurarSeguimiento();
       if (!pending) {
         try { pending = JSON.parse(sessionStorage.getItem(storageKey()) || "null"); }
         catch { pending = null; }
@@ -277,7 +335,7 @@ async function avanzar() {
       await cerrarTurno(snapshot);
     }
     delete retomar.dataset.resume;
-    aviso.textContent = "";
+    aviso.textContent = localPhotoUrl ? "La foto es temporal. Se perderá al recargar." : "";
   } catch (err) {
     retomar.dataset.resume = "1";
     if (err.message === "401") {
@@ -319,8 +377,94 @@ document.querySelectorAll(".sheet-item").forEach(item => {
     if (pick === "camara") $("captura").click();
     if (pick === "audio") $("archivo-audio").click();
     if (pick === "pagar") abrirPagos();
+    if (pick === "receipt") abrirComprobante();
   };
 });
+
+function advertirExtras(wrap) {
+  if (!extrasEnabled && Object.keys(lastFicha).some(key =>
+      !["nombre","empresa","profesion","ciudad","cargo","telefono","correo","web","direccion"].includes(key))) {
+    wrap.append(crear("p", "La foto y los datos opcionales se ven en la vista previa, pero este enlace de pago todavía no los envía a ActivaQR."));
+  }
+}
+
+function abrirComprobante() {
+  limpiarFotoPendiente();
+  const wrap = crear("div");
+  wrap.append(crear("strong", "Comprobante de transferencia"),
+    crear("p", "Súbelo en la página de ActivaQR. No lo envíes como foto de tu contacto. Si ya pagaste, no vuelvas a transferir."));
+  const link = crear("button", "Ver datos y subir comprobante");
+  const out = crear("div");
+  link.onclick = async () => {
+    link.disabled = true;
+    try {
+      await iniciarPago("transfer", out);
+      link.hidden = !!out.querySelector("a");
+    } finally { link.disabled = false; }
+  };
+  advertirExtras(wrap);
+  wrap.append(link, out, botonEstado());
+  mostrar(wrap);
+}
+
+let timerTransfer;
+const transferKey = () => "chat-transfer-" + cid;
+async function consultarEstado() {
+  try {
+    const res = await fetch("/api/chat/" + cid + "/pay/status", {cache: "no-store", credentials: "same-origin"});
+    const info = await res.json();
+    if (!res.ok || typeof info.verified !== "boolean") throw new Error();
+    if (info.verified) {
+      clearTimeout(timerTransfer);
+      try { sessionStorage.removeItem(transferKey()); } catch {}
+      $("seguimiento").hidden = true;
+      return "ActivaQR confirmó el pago.";
+    }
+    return "La confirmación sigue pendiente. Si ya pagaste, no repitas la transferencia.";
+  } catch {
+    return "No pudimos consultar el estado. Intenta de nuevo sin repetir el pago.";
+  }
+}
+function botonEstado() {
+  const btn = crear("button", "Consultar estado del pago");
+  btn.type = "button";
+  btn.dataset.status = "1";
+  btn.onclick = async () => {
+    btn.disabled = true;
+    btn.textContent = await consultarEstado() + " Volver a consultar";
+    btn.disabled = false;
+  };
+  return btn;
+}
+function restaurarSeguimiento() {
+  try {
+    const data = JSON.parse(sessionStorage.getItem(transferKey()));
+    if (data && Number.isFinite(data.start) && [10,20,30].includes(data.minutes)) {
+      if (Date.now() >= data.start + 1200000 && data.minutes === 10) data.minutes = 20;
+      programarSeguimiento(data);
+    }
+  } catch {}
+}
+function programarSeguimiento(data) {
+  clearTimeout(timerTransfer);
+  const box = $("seguimiento");
+  box.hidden = false;
+  box.textContent = data.message;
+  try { sessionStorage.setItem(transferKey(), JSON.stringify(data)); } catch {}
+  if (data.minutes > 20) return;
+  const key = transferKey();
+  timerTransfer = setTimeout(async () => {
+    if (key !== transferKey()) return;
+    const message = await consultarEstado();
+    if (key !== transferKey()) return;
+    if (box.hidden) {
+      box.hidden = false;
+      box.textContent = message;
+      return;
+    }
+    programarSeguimiento({start: data.start, minutes: data.minutes + 10, message});
+  }, Math.max(0, data.start + data.minutes * 60000 - Date.now()));
+}
 
 async function abrirPagos() {
   if (!cid) {
@@ -347,10 +491,16 @@ async function abrirPagos() {
     const right = document.createElement("span");
     right.textContent = price;
     b.append(left, right);
-    b.onclick = () => iniciarPago(method, out);
+    b.onclick = async () => {
+      for (const child of list.children) child.disabled = true;
+      try { await iniciarPago(method, out); }
+      finally { for (const child of list.children) child.disabled = false; }
+    };
     list.append(b);
   }
-  wrap.append(title, sub, list, out);
+  wrap.append(title, sub);
+  advertirExtras(wrap);
+  wrap.append(list, out);
   mostrar(wrap);
 }
 
@@ -392,21 +542,17 @@ async function iniciarPago(method, out) {
         (method === "payphone" ? "Abrir PayPhone en otra pestaña" : "Abrir enlace de pago");
       items.push(a);
     }
-    const checkBtn = document.createElement("button");
-    checkBtn.type = "button";
-    checkBtn.textContent = "Verificar si ya se acreditó";
-    checkBtn.onclick = async () => {
-      checkBtn.disabled = true;
-      try {
-        const st = await fetch("/api/chat/" + cid + "/pay/status", {cache: "no-store", credentials: "same-origin"});
-        const info = await st.json().catch(() => ({}));
-        const msg = crear("p", info.verified ? "✅ Pago verificado correctamente." : "⏳ Pago aún pendiente de verificación.");
-        out.append(msg);
-      } finally {
-        checkBtn.disabled = false;
-      }
-    };
-    items.push(checkBtn);
+    if (method === "transfer" && data.payment_url) {
+      const sent = crear("button", "Ya subí el comprobante");
+      sent.type = "button";
+      sent.onclick = () => {
+        programarSeguimiento({start: Date.now(), minutes: 10,
+          message: "Consultaré el estado a los 10 y 20 minutos. Mantén esta pestaña abierta. No repitas el pago."});
+        $("panel").close();
+      };
+      items.push(sent);
+    }
+    if (!out.parentElement?.querySelector(":scope > button[data-status]")) items.push(botonEstado());
     out.replaceChildren(...items);
   } catch (err) {
     const p = crear("p", err.message || "Error al generar el enlace de pago.");
@@ -416,28 +562,99 @@ async function iniciarPago(method, out) {
 }
 chat.addEventListener("pointerdown", () => { if (!menuAdj.hidden) toggleMenu(false); });
 
-function previewFotos(files) {
-  if (!files?.length) return;
-  const cont = $("fotos");
-  for (const file of files) {
-    if (!file.type.startsWith("image/")) continue;
+async function comprimirImagen(file) {
+  const bitmap = await createImageBitmap(file);
+  const maxSide = 1200;
+  let w = bitmap.width;
+  let h = bitmap.height;
+  if (Math.max(w, h) > maxSide) {
+    const scale = maxSide / Math.max(w, h);
+    w = Math.max(1, Math.round(w * scale));
+    h = Math.max(1, Math.round(h * scale));
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  if (typeof bitmap.close === "function") bitmap.close();
+  const toBlob = (type, quality) => new Promise(ok => canvas.toBlob(ok, type, quality));
+  let blob = await toBlob("image/webp", 0.8);
+  let mime = "image/webp";
+  if (!blob || blob.type !== "image/webp") {
+    blob = await toBlob("image/jpeg", 0.82);
+    mime = "image/jpeg";
+  }
+  if (!blob) throw new Error("No se pudo comprimir la imagen.");
+  return {blob, mime, ext: mime === "image/webp" ? ".webp" : ".jpg"};
+}
+
+function limpiarFotoPendiente() {
+  if (pendingPhoto?.previewUrl) URL.revokeObjectURL(pendingPhoto.previewUrl);
+  pendingPhoto = null;
+  $("fotos").replaceChildren();
+  controls();
+}
+
+async function previewFotos(files) {
+  const file = Array.from(files || []).find(f => f.type.startsWith("image/"));
+  if (busy || !file) return;
+  limpiarFotoPendiente();
+  busy = true;
+  controls();
+  aviso.textContent = "Optimizando imagen…";
+  try {
+    const {blob, mime, ext} = await comprimirImagen(file);
+    if (blob.size > 2 * 1024 * 1024) {
+      aviso.textContent = "La imagen sigue siendo muy pesada (>2 MB). Prueba otra foto más liviana.";
+      return;
+    }
+    limpiarFotoPendiente();
+    const previewUrl = URL.createObjectURL(blob);
+    pendingPhoto = {blob, mime, ext, previewUrl, name: "logo" + ext};
+    const cont = $("fotos");
     const btn = document.createElement("button");
     btn.type = "button";
     btn.setAttribute("aria-label", "Quitar imagen");
     const img = document.createElement("img");
-    img.src = URL.createObjectURL(file);
-    img.alt = file.name || "Imagen seleccionada";
+    img.src = previewUrl;
+    img.alt = "Logo o foto seleccionada";
     btn.append(img);
-    btn.onclick = () => { URL.revokeObjectURL(img.src); btn.remove(); };
+    btn.onclick = () => {
+      limpiarFotoPendiente();
+      aviso.textContent = "";
+    };
     cont.append(btn);
+    const kb = Math.max(1, Math.round(blob.size / 1024));
+    aviso.textContent = `Foto lista (${kb} KB optimizada). Pulsa Enviar para subirla.`;
+    controls();
+  } catch {
+    aviso.textContent = "No pudimos leer esa imagen. Prueba con una foto JPEG, PNG o WebP.";
+  } finally {
+    busy = false;
+    controls();
   }
-  aviso.textContent = "Vista previa lista. El envío y guardado de fotos se habilitará en el siguiente paso.";
 }
 $("archivos").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 $("captura").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 
-function prepararEnvio(text) {
+async function subirFotoPendiente() {
+  if (!pendingPhoto || !cid) return null;
+  const form = new FormData();
+  form.append("file", pendingPhoto.blob, pendingPhoto.name);
+  const res = await fetch("/api/chat/" + cid + "/photo", {
+    method: "POST", cache: "no-store", credentials: "same-origin", body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo subir la imagen.");
+  }
+  return data;
+}
+
+function prepararEnvio(text, photoToken = null) {
   pending = {request_id: crypto.randomUUID(), text};
+  if (photoToken) pending.photo_token = photoToken;
   // Si la pestaña bloquea el almacenamiento, el reintento aún conserva el ID en memoria.
   try { sessionStorage.setItem(storageKey(), JSON.stringify(pending)); } catch {}
 }
@@ -557,15 +774,69 @@ async function alternarGrabacion() {
   }
 }
 
-document.querySelector("form").onsubmit = event => {
+document.querySelector("form").onsubmit = async event => {
   event.preventDefault();
-  if ($("enviar").disabled || busy || recording || !campo.value.trim()) return;
+  if ($("enviar").disabled || busy || recording) return;
+  const rawText = campo.value;
+  if (!rawText.trim() && !pendingPhoto) return;
   if (!menuAdj.hidden) toggleMenu(false);
-  if ([...campo.value].length > 20000 || campo.value.includes("\0")) {
+  if ([...rawText].length > 20000 || rawText.includes("\0")) {
     aviso.textContent = "Divide el mensaje en partes de hasta 20.000 caracteres sin caracteres nulos.";
     return;
   }
-  prepararEnvio(campo.value);
+  let photoToken = null;
+  let outgoingText = rawText;
+  if (pendingPhoto && !pendingPhoto.confirmed) {
+    const wrap = crear("div");
+    const thumb = $("fotos").querySelector("img").cloneNode();
+    thumb.style.maxHeight = "22dvh";
+    const ok = crear("button", uploadEnabled ? "Sí, usar como foto o logo" : "Probar sin guardar");
+    const receipt = crear("button", "Es un comprobante");
+    const cancel = crear("button", "Quitar imagen");
+    ok.onclick = () => {
+      $("panel").close();
+      pendingPhoto.confirmed = true;
+      document.querySelector("form").requestSubmit();
+    };
+    receipt.onclick = abrirComprobante;
+    cancel.onclick = () => { $("panel").close(); limpiarFotoPendiente(); aviso.textContent = ""; };
+    const question = uploadEnabled ? "¿Quieres que esta imagen sea pública en tu Contacto Digital?" :
+      "La subida de fotos está desactivada. Puedes probar esta imagen en la vista previa hasta que recargues la página.";
+    wrap.append(thumb, crear("p", question), ok, receipt, cancel);
+    mostrar(wrap);
+    return;
+  }
+  if (pendingPhoto) {
+    busy = true;
+    controls();
+    aviso.textContent = "Subiendo foto optimizada…";
+    try {
+      const up = uploadEnabled ? await subirFotoPendiente() : {simulated: true};
+      if (up?.uploaded && up.url && up.photo_token) {
+        photoToken = up.photo_token;
+        outgoingText = rawText.trim() ? rawText : "Te envío mi foto/logo para mi Contacto Digital.";
+        limpiarFotoPendiente();
+      } else if (up?.simulated) {
+        if (localPhotoUrl) URL.revokeObjectURL(localPhotoUrl);
+        localPhotoUrl = URL.createObjectURL(pendingPhoto.blob);
+        outgoingText = rawText;
+        limpiarFotoPendiente();
+        renderPreviewCard();
+        aviso.textContent = "La foto no se guardó. Se perderá al recargar." +
+          (window.VCardPreview.normalize(previewFicha()).ready ? "" : " Escribe tu nombre o negocio para ver la vista previa.");
+        if (!outgoingText.trim()) { busy = false; controls(); return; }
+      } else {
+        throw new Error("La foto no se guardó. Intenta de nuevo.");
+      }
+    } catch (err) {
+      busy = false;
+      controls();
+      aviso.textContent = err.message || "No se pudo subir la imagen. Intenta de nuevo.";
+      return;
+    }
+    busy = false;
+  }
+  prepararEnvio(outgoingText, photoToken);
   avanzar();
 };
 

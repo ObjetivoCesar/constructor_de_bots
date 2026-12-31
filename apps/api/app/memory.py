@@ -367,6 +367,58 @@ def previous(t):
                        ficha=dossier(db,t["contact_id"],cid),etiquetas=tags(db,cid)).model_dump(mode="json")
 
 
+CARD_EXTRAS = (
+    "bio", "productos_servicios", "etiquetas", "google_business", "instagram",
+    "facebook", "linkedin", "tiktok", "youtube", "x", "menu_digital", "foto_url",
+)
+
+
+def card_extras(fields):
+    """Solo datos guardados por el servidor para la tarjeta del titular."""
+    return {key: entry["field_value"] for key in CARD_EXTRAS
+            if (entry := fields.get(key)) and entry.get("titular") == "titular"
+            and entry.get("finalidad") == "tarjeta" and entry.get("field_value")}
+
+
+def save_photo_field(db, scope, cid, tid, mid, contact_id, url):
+    """Guarda `foto_url` verificada por el servidor en product_dossier con testigo si cambia."""
+    fields = dossier(db, contact_id, cid)
+    old = fields.get("foto_url")
+    if old and old["field_value"] == url:
+        return old["id"]
+    record = uuid4()
+    witness = None
+    if old:
+        witness = dict(
+            contract_version="0.1.0",
+            witness_id=str(uuid4()),
+            entity_key="product_dossier",
+            record_id=old["id"],
+            motivo=f"Actualización de foto/logo verificada en servidor (msg {mid})",
+            field_changes=[dict(field_name="foto_url", previous=typed(old["field_value"]), next=typed(url))],
+            authorized_role="BOT_PUBLICO",
+            recorded_at=iso_utc(now()),
+        )
+        book().validate("correction_witness", witness)
+    t_stub = dict(id=tid, conversation_id=cid, trace_id=uuid4(), message_id=mid)
+    validate(
+        scope, t_stub, "create_or_update_product_dossier",
+        dict(contact_id=contact_id, is_update=bool(old),
+             dossier_fields=[dict(key="foto_url", typed_value=typed(url))]),
+        witness,
+    )
+    db.execute("""INSERT INTO product_dossier(
+            company_id,product_id,turn_id,id,contact_id,message_id,
+            field_key,field_value,quote,finalidad,titular,origen_resolucion,doubt_id,evidence_chain)
+        VALUES (%s,%s,%s,%s,%s,%s,'foto_url',%s,%s,'tarjeta','titular','literal',NULL,NULL)""",
+        (*bind(scope), tid, record, contact_id, mid, url, url))
+    if witness:
+        db.execute("""INSERT INTO correction_witness(company_id,product_id,turn_id,id,previous_id,next_id,
+            reason,witness) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
+            (*bind(scope), tid, witness["witness_id"], old["id"], record, witness["motivo"], Jsonb(witness)))
+    return record
+
+
 def emit(t, stage, status, available=None, received=None, result=None, saved=None, read=None, began=None):
     from app.main import _trace_request, _insert_execution_trace, broker
     end = now()
