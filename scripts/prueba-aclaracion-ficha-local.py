@@ -633,6 +633,42 @@ def run_suite():
     assert snap_k["turn"]["state"] == "closed" and snap_k["fields"]["nombre"]["value"] == "Ana"
     results.append({"caso": "K2_AD13", "ok": True})
 
+    # Mismo relato con rectificación válida y con la duda que dejó el flujo anterior.
+    phrase = "El taller está mal escrito ponle Taller Cheche Car"
+    name = "Taller Cheche Car"
+    bio = "Reparamos motores"
+    for verified in (True, False):
+        cid, contact = new_chat()
+
+        def record(text, field, value, correction=False, stale=False):
+            def summary(payload):
+                return dict(
+                    asunto="Taller", pendientes=[], correcciones=[],
+                    citas=[dict(mensaje=payload["transcripcion"][-2]["id"], texto=text)],
+                    etiquetas=[dict(nombre="motores", cita="motores")] if field == "bio" else [],
+                    datos=[dict(campo=field, valor=value, cita=text, corrige=correction,
+                                tipo="rectificacion" if correction else "alta",
+                                evidencia_cambio=text if correction else "")],
+                    resoluciones=[dict(campo="empresa", accion="escribir_valor", valor=name,
+                                       duda_id=payload["dudas_pendientes"][0]["duda_id"],
+                                       cita=phrase)] if stale else [],
+                )
+            tid, calls, _ = run_shown_turn(cid, text, "Gracias.", summary)
+            snap = snapshot_db(cid, contact, tid)
+            assert len(calls) == 1 and snap["turn"]["state"] == "closed"
+            return snap
+
+        record("Tallerchece", "empresa", "Tallerchece")
+        corrected = record(phrase, "empresa", name, correction=verified)
+        assert len(corrected["witnesses"]) == int(verified)
+        final = record(bio, "bio", bio, stale=not verified)
+        assert final["fields"]["empresa"]["value"] == (name if verified else "Tallerchece")
+        assert final["fields"]["bio"]["value"] == bio
+        with jev.tx() as (db, _):
+            assert any(tag["label"] == "motores" for tag in m.tags(db, cid))
+        if not verified:
+            assert final["report"]["dudas"][0]["estado"] == "pendiente"
+    results.append({"caso": "Taller_T11_T12", "ok": True})
     print("H5_ADVERSARIAL_JSON=" + json.dumps(results, ensure_ascii=False))
 
 

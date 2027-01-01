@@ -22,6 +22,15 @@ def test():
     order = public_chat._payment_order_id(cid)
     api = Mock(spec=ActivaQR, origin="https://activaqr.invalid")
     api.create_payment.return_value = dict(success=True, payment_url=api.origin + "/transfer", amount_usd="40.25")
+    with patch("app.activaqr_adapter.httpx.post") as post:
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"success": True}
+        adapter = ActivaQR("synthetic", api.origin)
+        adapter.change_payment_method(order, "transfer", "paypal", "test-key")
+        assert post.call_args.args[0] == api.origin + "/api/payments/chat/change-method"
+        assert post.call_args.kwargs["headers"]["x-admin-key"] == "synthetic"
+        assert post.call_args.kwargs["json"] == dict(order_id=order, current_method="transfer",
+                                                    new_method="paypal", idempotency_key="test-key")
     info = dict(provider="transfer", status="verified", amount_cents=4025, currency="USD",
                 verified_at="2027-01-01T00:00:00Z")
     other = dict(info, provider="payphone", amount_cents=4250, provider_transaction_id="abc")
@@ -43,6 +52,70 @@ def test():
         assert begin() == begin()
         db.commit()
         assert pay.public(pay.current(db,cid))["method"] == "transfer"
+        from app.activaqr_adapter import ActivaQRError
+        api.payphone_url.side_effect = lambda url: ActivaQR("test", api.origin).payphone_url(url)
+        def response(order_id, previous, method, key):
+            cents = 4250 if method == "payphone" else 4025
+            return dict(success=True, order_id=order_id, previous_method=previous, method=method,
+                        idempotency_key=key, previous_payment_invalidated=True,
+                        amount_cents=cents, amount_usd=f"{cents/100:.2f}", currency="USD",
+                        status="pending" if method == "transfer" else "created",
+                        payment_url=api.origin + "/pagar/" + method + "/test")
+        def reserve(method):
+            row = pay.current(db,cid)
+            version = row["method_version"]
+            pay.reserve_change(db,cid,order,row["provider"],method,version)
+            db.commit()
+            assert not pay.public(pay.current(db,cid))["payment_url"]
+            return version
+
+        for code in pay.REJECTED:
+            version = reserve("paypal")
+            api.change_payment_method.side_effect = ActivaQRError("sim",code=code)
+            result = pay.finish_change(db,cid,version,api)
+            assert result["change_error"] and result["method"] == "transfer"
+            assert result["payment_url"] == api.origin + "/transfer"
+        pairs = set()
+        for method in ("paypal","payphone","transfer","payphone","paypal","transfer"):
+            previous = pay.current(db,cid)["provider"]
+            version = reserve(method)
+            if not pairs:
+                for error in ("network_error", "operation_in_progress", "idempotency_conflict"):
+                    api.change_payment_method.side_effect = ActivaQRError("sim",code=error)
+                    try:
+                        pay.finish_change(db,cid,version,api)
+                        raise AssertionError(error)
+                    except HTTPException:
+                        db.rollback()
+                    assert reserve(method) == version
+                for invalid in (dict(previous_payment_invalidated=False), dict(amount_cents=1),
+                                dict(payment_url="https://invalid.test/pay"),dict(idempotency_key="bad")):
+                    api.change_payment_method.side_effect = None
+                    api.change_payment_method.return_value = dict(response(order,previous,method,str(version)),**invalid)
+                    try:
+                        pay.finish_change(db,cid,version,api)
+                        raise AssertionError(invalid)
+                    except HTTPException as exc:
+                        assert exc.status_code == 502
+                        db.rollback()
+            api.change_payment_method.side_effect = response
+            result = pay.finish_change(db,cid,version,api)
+            db.commit()
+            api.change_payment_method.assert_called_with(order,previous,method,str(version))
+            assert result["method"] == method and result["order_id"] == order
+            assert result["amount_usd"] == ("42.50" if method == "payphone" else "40.25")
+            assert result["requested_method"] is None and result["payment_url"].endswith(method+"/test")
+            try:
+                pay.finish_change(db,cid,version,api)
+                raise AssertionError("stale")
+            except HTTPException:
+                pass
+            assert pay.reserve_change(db,cid,order,previous,method,version) == result
+            pairs.add((previous,method))
+        assert len(pairs) == 6
+        api.create_payment.assert_called_once()
+        api.payment_status.assert_not_called()
+        print("CHANGE_METHOD_6_OK")
         # Ni una foto en la ficha, ni un archivo adjunto, ni varios clics autorizan emitir.
         receipt = dict(info, status="pending", verified_at=None, receipt_url="https://activaqr.invalid/foto.png")
         for entries in ([receipt], [receipt], [receipt], [], [info, info], [other]):
@@ -74,6 +147,12 @@ def test():
         result = pay.confirm(*args)
         db.commit()
         assert result["verified"] and result["delivery"]["qr_url"].endswith("/qr")
+        assert result["requested_method"] is None
+        try:
+            reserve("paypal")
+            raise AssertionError("Cambio tras entrega")
+        except HTTPException:
+            pass
         assert pay.confirm(*args) == result and api.emit_vcard.call_count == 2
         body = api.emit_vcard.call_args.args[0]
         assert body["contact_id"]=="test" and body["payment_method"]=="transfer" and body["order_id"]==order
@@ -102,9 +181,10 @@ def run():
         else:
             raise TimeoutError(name)
         up,down = (root/"db/migrations/20270101000013_chat_payment.sql").read_text(encoding="utf8").split("-- migrate:down")
+        change_up,change_down = (root/"db/migrations/20270101000015_chat_payment_request.sql").read_text(encoding="utf8").split("-- migrate:down")
         sql("""CREATE ROLE all_app LOGIN NOBYPASSRLS;
             CREATE TABLE conversation(company_id uuid,product_id uuid,id uuid,PRIMARY KEY(company_id,product_id,id));
-            """ + up)
+            """ + up + change_up)
         bundle = io.BytesIO()
         with tarfile.open(fileobj=bundle,mode="w") as tar:
             for path in (root/"apps/api/app").glob("*.py"):
@@ -113,7 +193,7 @@ def run():
         docker("run","--pull=never","--rm","-i","--network=container:"+name,
                "--workdir","/tmp/test","--entrypoint","sh","constructordebots-api:latest",
                "-ec","tar xf - && APP_ENV=local python test.py isolated",data=bundle.getvalue())
-        sql(down)
+        sql(change_down + down)
         print("CHAT_PAYMENT_DOWN_OK")
     finally:
         docker("rm","-f",name)

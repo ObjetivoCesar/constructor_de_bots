@@ -6,6 +6,7 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from app import activaqr_persistence, memory
+from app.activaqr_adapter import ActivaQRError
 from app.checkout import AMOUNTS, check, safe_url, verified_entry
 
 
@@ -23,6 +24,7 @@ def conversation_context(db, cid):
     if not row:
         return {"estado": "sin_pedido"}
     return {"estado": "entregado" if row["delivery"] else "pendiente_de_confirmacion",
+            "cambio_solicitado": row.get("requested_provider") if not row["delivery"] else None,
             "metodo": row["provider"], "total_usd": f'{row["amount_cents"]/100:.2f}'}
 
 
@@ -31,8 +33,88 @@ def public(row):
         return None
     return dict(order_id=row["order_id"], method=row["provider"],
                 amount_usd=f'{row["amount_cents"]/100:.2f}',
-                payment_url=None if row["delivery"] else row["payment_url"],
+                method_version=str(row["method_version"]),
+                requested_method=None if row["delivery"] else row.get("requested_provider"),
+                payment_url=None if row["delivery"] or row.get("requested_provider") else row["payment_url"],
                 verified=bool(row["delivery"]), delivery=row["delivery"])
+
+
+def payment_link(adapter, method, data):
+    hosts = {urlsplit(adapter.origin).netloc}
+    if adapter.origin == "https://activaqr.com":
+        hosts.add("www.activaqr.com")
+    if method == "paypal":
+        hosts.update({"www.paypal.com", "paypal.com", "www.sandbox.paypal.com", "sandbox.paypal.com"})
+    url = safe_url(data.get("payment_url") or data.get("approve_url"), hosts)
+    if method == "payphone":
+        url = adapter.payphone_url(url)
+    return url
+
+
+def reserve_change(db, cid, order, previous, method, version):
+    # Persistir el destino antes de la llamada permite reanudar incluso tras un reinicio.
+    row = current(db, cid, lock=True)
+    # El navegador puede perder la respuesta después del commit de ALL.
+    if (row and row["order_id"] == order and row["method_version"] != version
+            and row["provider"] == method and not row["requested_provider"] and not row["delivery"]):
+        return public(row)
+    check(row and not row["delivery"] and row["order_id"] == order
+          and row["provider"] == previous and row["method_version"] == version,
+          "El pedido cambió. Actualiza el chat para ver el método vigente.")
+    check(method != previous, "Ya tienes ese método.")
+    check(row["requested_provider"] in (None, method),
+          "Primero termina el cambio en curso desde Pedido.")
+    db.execute("UPDATE chat_payment SET requested_provider=%s WHERE conversation_id=%s", (method, cid))
+
+
+# Solo estos rechazos confirman que no se sustituyó el enlace.
+REJECTED = {
+    "payment_already_verified": "El pago ya está verificado. Toca «Ya pagué, comprobar».",
+    "payment_in_progress": "Hay un pago en proceso. Espera y comprueba sin pagar de nuevo.",
+    "receipt_under_review": "Tu comprobante está en revisión. No vuelvas a pagar.",
+    "previous_payment_active": "No se pudo desactivar el enlace anterior. Solicita ayuda a ActivaQR.",
+    "new_payment_failed": "No se pudo generar el nuevo enlace. Conservas el método anterior.",
+    "provider_error": "La pasarela no pudo completar el cambio. Conservas el método anterior.",
+}
+
+
+def finish_change(db, cid, version, adapter):
+    row = current(db, cid, lock=True)
+    check(row and not row["delivery"] and row["method_version"] == version and row["requested_provider"],
+          "Actualiza el pedido antes de continuar.")
+    order, previous, method = row["order_id"], row["provider"], row["requested_provider"]
+    try:
+        data = adapter.change_payment_method(order, previous, method, str(version))
+    except ActivaQRError as exc:
+        if exc.code in REJECTED:
+            # Devolver el rechazo como resultado permite confirmar la liberación de la reserva.
+            restored = db.execute("""UPDATE chat_payment SET requested_provider=NULL,
+                method_version=gen_random_uuid() WHERE conversation_id=%s RETURNING *""", (cid,)).fetchone()
+            return dict(public(restored), change_error=REJECTED[exc.code])
+        detail = {
+            "order_not_found": "ActivaQR no encontró el pedido. Solicita una revisión.",
+            "current_method_mismatch": "El método vigente no coincide. Solicita una revisión.",
+            "method_already_selected": "El método ya figura en ActivaQR. Solicita una revisión.",
+            "idempotency_conflict": "No se pudo conciliar el cambio. Solicita una revisión.",
+            "operation_in_progress": "Cambio en curso. Reintenta en unos segundos.",
+        }.get(exc.code, "No se confirmó el cambio. Reintenta desde Pedido sin volver a pagar.")
+        raise HTTPException(409 if exc.status_code == 409 else 503, detail) from None
+    cents = AMOUNTS[method]
+    check(data.get("success") is True and data.get("order_id") == order
+          and data.get("previous_method") == previous and data.get("method") == method
+          and data.get("idempotency_key") == str(version)
+          and data.get("previous_payment_invalidated") is True
+          and data.get("status") == ("pending" if method == "transfer" else "created")
+          and data.get("currency") == "USD" and data.get("amount_cents") == cents
+          and data.get("amount_usd") == f"{cents/100:.2f}" and data.get("payment_url"),
+          "No se pudo validar el cambio. No pagues hasta revisar el pedido.", 502)
+    url = payment_link(adapter, method, data)
+    updated = db.execute("""UPDATE chat_payment SET provider=%s, amount_cents=%s, payment_url=%s,
+        requested_provider=NULL, method_version=gen_random_uuid()
+        WHERE conversation_id=%s AND method_version=%s AND delivery IS NULL RETURNING *""",
+        (method, cents, url, cid, version)).fetchone()
+    check(updated, "Actualiza el pedido.")
+    return public(updated)
 
 
 def begin(db, scope, cid, contact, aid, adapter, order, method, profile):
@@ -54,14 +136,7 @@ def begin(db, scope, cid, contact, aid, adapter, order, method, profile):
     except InvalidOperation:
         valid = False
     check(valid, "El importe no coincide. Solicita una revisión.", 502)
-    hosts = {urlsplit(adapter.origin).netloc}
-    if adapter.origin == "https://activaqr.com":
-        hosts.add("www.activaqr.com")
-    if method == "paypal":
-        hosts.update({"www.paypal.com", "paypal.com", "www.sandbox.paypal.com", "sandbox.paypal.com"})
-    url = safe_url(data.get("payment_url") or data.get("approve_url"), hosts)
-    if method == "payphone":
-        url = adapter.payphone_url(url)
+    url = payment_link(adapter, method, data)
     row = db.execute("""INSERT INTO chat_payment
         (company_id,product_id,conversation_id,order_id,provider,amount_cents,remote_contact,payment_url)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
@@ -99,5 +174,5 @@ def confirm(db, scope, cid, contact, aid, adapter):
     hosts = {"activaqr.com", "www.activaqr.com", urlsplit(adapter.origin).netloc}
     links = {key: safe_url(result.get(key), hosts) for key in ("card_url", "vcf_url")}
     links["qr_url"] = safe_url(result.get("qr_url"), hosts | {"api.qrserver.com"})
-    db.execute("UPDATE chat_payment SET delivery=%s WHERE conversation_id=%s", (Jsonb(links), cid))
+    db.execute("UPDATE chat_payment SET requested_provider=NULL, delivery=%s WHERE conversation_id=%s", (Jsonb(links), cid))
     return public(dict(row, delivery=links))

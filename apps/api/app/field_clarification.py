@@ -279,9 +279,26 @@ def _is_verified_rectification(fact: Fact, user_text: str, old_value: str | None
         return False
     if old_value and norm_value(ev) == norm_value(old_value):
         return False
-    if not _RECTIFICATION_RE.search(ev):
+    if _RECTIFICATION_RE.search(ev):
+        return True
+    marker = re.search(r"\b(?:mal\s+escrit[oa]|ponle|ponme)\b", ev, re.I)
+    if not marker or fact.campo not in {"nombre", "empresa"}:
         return False
-    return True
+    # Un fragmento como «ponle» puede estar precedido por una negación.
+    start = user_text.index(ev) + marker.start()
+    clause = re.split(r"[.!?;\n]", user_text[:start])[-1]
+    if re.search(r"\b(?:no|nunca|tampoco|sin)\b", clause, re.I):
+        return False
+    tail = user_text[start + len(marker.group()):]
+    pattern = _boundary_pattern(fact.valor)
+    value = pattern.search(tail) if pattern else None
+    if not value:
+        return False
+    # «Ponle un logo a Taller Norte» no solicita cambiar el nombre.
+    return bool(re.fullmatch(
+        r"""[\s,:«"“]*(?:(?:ponle|ponme|es|debe ser|como nombre|el nombre de)\s+)*[«"“]?""",
+        tail[:value.start()], re.I,
+    ))
 
 
 def _dedupe_facts(facts: list[Fact]) -> list[Fact]:
@@ -811,6 +828,15 @@ def evaluate_turn_facts(
         if doubt.campo in resolved_fields or doubt.campo in confirmed_fields_this_turn:
             continue
         res = _find_matching_resolution(doubt, pending_snapshot, resolutions)
+        if res and res.accion != "aplazar" and res.cita.strip() and res.cita not in user_text:
+            refs = [r["id"] for r in prior_user_msgs if res.cita in r["raw_text"]]
+            if refs:
+                omitted.append({
+                    "tipo": "duda", "campo": doubt.campo, "cita": res.cita,
+                    "mensajes": refs,
+                    "motivo": "Cita de un turno anterior. La duda sigue pendiente.",
+                })
+                res = None
         if not res or res.accion == "aplazar":
             pending_messages.append(
                 f"Pendiente aclarar {FIELD_LABELS.get(doubt.campo, doubt.campo)}: "

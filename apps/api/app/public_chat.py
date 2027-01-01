@@ -272,6 +272,7 @@ def snapshot(db, cid, contact=None):
             "aclaraciones": memory.active_clarifications(db, cid),
             "ficha": ficha, "email_choice": choice,
             "upload_enabled": photo_bridge.upload_enabled(),
+            "payment_totals": {k: f"{v/100:.2f}" for k, v in chat_payment.AMOUNTS.items()},
             "chat_extras_enabled": True, "payment": chat_payment.public(chat_payment.current(db, cid))}
 
 
@@ -436,6 +437,30 @@ def transcribe_chat_audio(cid: UUID, request: Request, file: UploadFile = File(.
 class PayCreateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     method: Literal["paypal", "payphone", "transfer"]
+
+
+class MethodRequest(PayCreateIn):
+    order_id: str
+    current_method: Literal["paypal", "payphone", "transfer"]
+    method_version: UUID
+
+
+@router.post("/{cid}/pay/change-method", dependencies=[Depends(available_slot)])
+def change_payment_method(cid: UUID, body: MethodRequest, request: Request):
+    adapter = _payment_adapter()
+    with jev.tx() as (db, scope):
+        current, *_ = session(request, db, scope)
+        if current != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        replay = chat_payment.reserve_change(db, cid, body.order_id, body.current_method,
+                                             body.method, body.method_version)
+        if replay:
+            return replay
+    with jev.tx() as (db, scope):
+        current, *_ = session(request, db, scope)
+        if current != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        return chat_payment.finish_change(db, cid, body.method_version, adapter)
 
 
 def _payment_order_id(cid: UUID) -> str:

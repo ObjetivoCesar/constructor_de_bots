@@ -108,6 +108,7 @@ async function render(snapshot) {
     throw new Error("session");
   }
   cid = snapshot.conversation;
+  totales = snapshot.payment_totals || {};
   mostrarPedido(snapshot.payment);
   uploadEnabled = snapshot.upload_enabled === true;
   if (!uploadEnabled && !localPhotoUrl && !snapshot.ficha?.foto_url) {
@@ -188,7 +189,7 @@ function bienvenida(snapshot) {
       const seguir = crear("button", "Continuar con mi pedido");
       seguir.type = "button";
       seguir.onclick = () => { panel.remove(); abrirPagos(); };
-      panel.append(seguir);
+      panel.append(seguir, botonCambio());
     }
     if (pedido || Object.keys(lastFicha).length) {
       const revisar = crear("button", "Revisar o cambiar datos");
@@ -493,16 +494,9 @@ function abrirComprobante() {
   wrap.append(crear("strong", "Comprobante de transferencia"),
     crear("p", "Selecciona el archivo en la página de transferencia de ActivaQR. La imagen del chat no se envía. Si ya pagaste, no vuelvas a transferir."));
   const link = crear("button", "Preparar transferencia");
-  const out = crear("div");
-  link.onclick = async () => {
-    link.disabled = true;
-    try {
-      await iniciarPago("transfer", out);
-      link.hidden = !!out.querySelector("a");
-    } finally { link.disabled = false; }
-  };
+  link.onclick = () => revisarMetodo("transfer");
   advertirExtras(wrap);
-  wrap.append(link, out);
+  wrap.append(link);
   mostrar(wrap);
 }
 
@@ -510,6 +504,18 @@ let timerTransfer;
 const transferKey = () => "chat-transfer-" + cid;
 let pedido = null;
 let comprobando = false;
+let actualizandoMetodo = false;
+let totales = {};
+const medios = {transfer:"Transferencia", payphone:"PayPhone", paypal:"PayPal"};
+
+function botonCambio() {
+  const btn = crear("button", "Cambiar método");
+  btn.type = "button";
+  btn.className = "pay-change";
+  btn.disabled = comprobando || actualizandoMetodo;
+  btn.onclick = () => elegirMetodo();
+  return btn;
+}
 function entregaConfirmada(data) {
   return data?.verified === true && data.delivery &&
     ["card_url", "vcf_url", "qr_url"].every(key => typeof data.delivery[key] === "string" && data.delivery[key]);
@@ -543,12 +549,14 @@ function mostrarPedido(data, mensaje = "") {
     }
     return;
   }
-  const medio = {transfer:"Transferencia", paypal:"PayPal", payphone:"PayPhone"}[data.method];
-  box.append(crear("span", medio + " · USD " + data.amount_usd), botonEstado());
+  box.append(crear("span", medios[data.method] + " · USD " + data.amount_usd), botonEstado(), botonCambio());
+  if (data.requested_method) {
+    box.append(crear("p", "Cambio a " + medios[data.requested_method] + " sin confirmar. Reintenta desde Pedido. No uses enlaces anteriores."));
+  }
   if (mensaje) box.append(crear("p", mensaje));
 }
 async function consultarEstado() {
-  if (comprobando || !pedido || pedido.delivery) return "";
+  if (comprobando || actualizandoMetodo || !pedido || pedido.delivery) return "";
   comprobando = true;
   document.querySelectorAll("button[data-status]").forEach(b => {
     b.disabled = true;
@@ -568,6 +576,7 @@ async function consultarEstado() {
       if ($("panel").open && $("panel").querySelector("button[data-status]")) $("panel").close();
       mensaje = "ActivaQR confirmó el pago.";
     } else {
+      pedido = info;
       mensaje = "Confirmación pendiente. Vuelve a comprobar en unos minutos sin pagar otra vez.";
     }
   } catch {
@@ -613,14 +622,15 @@ function programarSeguimiento(data) {
   if (data.minutes > 20) return;
   const key = transferKey();
   timerTransfer = setTimeout(async () => {
-    if (key !== transferKey() || pedido?.delivery) return;
+    if (key !== transferKey() || pedido?.delivery || pedido?.method !== "transfer") return;
     const message = await consultarEstado();
-    if (key !== transferKey() || pedido?.delivery) return;
+    if (key !== transferKey() || pedido?.delivery || pedido?.method !== "transfer") return;
     programarSeguimiento({start: data.start, minutes: data.minutes + 10, message});
   }, Math.max(0, data.start + data.minutes * 60000 - Date.now()));
 }
 
 async function abrirPagos() {
+  if (actualizandoMetodo || comprobando) return;
   if (!cid) {
     aviso.textContent = "Espera a que se abra la conversación para pagar.";
     return;
@@ -630,6 +640,7 @@ async function abrirPagos() {
     for (const item of $("pedido").children) wrap.append(item.cloneNode(true));
     return mostrar(wrap);
   }
+  if (pedido?.requested_method) return revisarMetodo(pedido.requested_method);
   if (pedido) {
     wrap.append(crear("strong", "Tu pedido de Contacto Digital"));
     if (pedido.method === "transfer") wrap.append(crear("p", "Selecciona el comprobante en la página de ActivaQR. Si ya transferiste, no repitas el pago."));
@@ -638,35 +649,106 @@ async function abrirPagos() {
     mostrar(wrap);
     return iniciarPago(pedido.method, out);
   }
-  const title = crear("strong", "Elige tu método de pago");
-  const sub = crear("small", "Contacto Digital · ActivaQR");
-  const list = document.createElement("div");
+  elegirMetodo();
+}
+
+function elegirMetodo() {
+  if (actualizandoMetodo || comprobando || pedido?.delivery) return;
+  if (pedido?.requested_method) return revisarMetodo(pedido.requested_method);
+  $("panel").classList.remove("pay-open");
+  const wrap = crear("div");
+  wrap.append(crear("strong", pedido ? "Cambiar método de pago" : "Elige tu método de pago"));
+  if (pedido) {
+    wrap.append(crear("p", "Actual · " + medios[pedido.method] + " · USD " + pedido.amount_usd));
+    wrap.append(crear("p", "Si aún no pagaste, elige otro método. Cierra las pestañas de pago anteriores."));
+    wrap.append(crear("small", "Si ya pagaste o enviaste un comprobante, usa «Ya pagué, comprobar»."));
+  } else {
+    advertirExtras(wrap);
+  }
+  const list = crear("div");
   list.className = "pay-methods";
-  const opciones = [
-    ["payphone", "PayPhone (tarjeta)", "Ver total al elegir"],
-    ["paypal", "PayPal", "Ver total al elegir"],
-    ["transfer", "Transferencia bancaria", "Ver total al elegir"],
-  ];
-  const out = document.createElement("div");
-  for (const [method, label, price] of opciones) {
-    const b = document.createElement("button");
+  for (const [method, label] of Object.entries(medios)) {
+    if (method === pedido?.method) continue;
+    const b = crear("button");
     b.type = "button";
     b.className = "pay-card";
-    const left = document.createElement("span");
-    left.textContent = label;
-    const right = document.createElement("span");
-    right.textContent = price;
-    b.append(left, right);
-    b.onclick = async () => {
-      for (const child of list.children) child.disabled = true;
-      try { await iniciarPago(method, out); }
-      finally { for (const child of list.children) child.disabled = false; }
-    };
+    b.append(crear("span", label), crear("span", totales[method] ? "USD " + totales[method] : ""));
+    b.onclick = () => revisarMetodo(method);
     list.append(b);
   }
-  wrap.append(title, sub);
-  advertirExtras(wrap);
-  wrap.append(list, out);
+  wrap.append(list);
+  if (pedido) wrap.append(botonEstado());
+  mostrar(wrap);
+}
+
+function revisarMetodo(method) {
+  const actual = pedido;
+  const reintento = !!actual?.requested_method;
+  const wrap = crear("div");
+  wrap.append(crear("strong", medios[method] + (totales[method] ? " · USD " + totales[method] : "")));
+  wrap.append(crear("p", !actual ? "Al confirmar se generará el enlace de pago."
+    : reintento ? "El resultado del cambio está pendiente. Reintenta sin pagar de nuevo."
+    : "Cierra las pestañas anteriores. Confirma solo si no has pagado ni enviado un comprobante. Usa únicamente el nuevo enlace."));
+  const confirmar = crear("button", !actual ? "Confirmar y generar enlace"
+    : reintento ? "Reintentar cambio" : "No he pagado, confirmar cambio");
+  const volver = botonCambio();
+  volver.hidden = reintento;
+  const out = crear("div");
+  out.setAttribute("role", "status");
+  confirmar.onclick = async () => {
+    if (actualizandoMetodo || comprobando || pedido?.method_version !== actual?.method_version || pedido?.order_id !== actual?.order_id || pedido?.delivery) return abrirPagos();
+    actualizandoMetodo = true;
+    confirmar.disabled = volver.disabled = true;
+    try {
+      if (!actual) {
+        await iniciarPago(method, out);
+        if (pedido) {
+          confirmar.remove();
+          volver.remove();
+        }
+        return;
+      }
+      out.textContent = "Comprobando el cambio…";
+      const res = await fetch("/api/chat/" + cid + "/pay/change-method", {
+        method: "POST", cache: "no-store", credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({order_id: actual.order_id, method,
+          current_method: actual.method, method_version: actual.method_version})
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        out.textContent = typeof data.detail === "string" ? data.detail : "Actualiza el chat para revisar el pedido.";
+        mostrarPedido({...actual, payment_url:null, requested_method:method}, out.textContent);
+        volver.hidden = true;
+        confirmar.textContent = "Reintentar cambio";
+        return;
+      }
+      if (data.order_id !== actual.order_id || (!data.change_error && data.method !== method)) throw new Error();
+      actualizandoMetodo = false;
+      if (data.change_error) {
+        $("panel").close();
+        mostrarPedido(data, data.change_error);
+        return;
+      }
+      clearTimeout(timerTransfer);
+      try { sessionStorage.removeItem(transferKey()); } catch {}
+      $("seguimiento").hidden = true;
+      $("continuidad")?.remove();
+      mostrarPedido(data, "Método actualizado. Usa solo el nuevo enlace.");
+      if ($("panel").open) await abrirPagos();
+    } catch {
+      out.textContent = "No pudimos confirmar el cambio. Reintenta sin volver a pagar.";
+      mostrarPedido({...actual, payment_url:null, requested_method:method});
+      volver.hidden = true;
+      confirmar.textContent = "Reintentar cambio";
+    } finally {
+      actualizandoMetodo = false;
+      confirmar.disabled = volver.disabled = false;
+      if (pedido) document.querySelectorAll(".pay-change").forEach(b => b.disabled = false);
+    }
+  };
+  wrap.append(confirmar, volver, out);
+  if (reintento) wrap.append(botonEstado());
   mostrar(wrap);
 }
 
@@ -687,8 +769,9 @@ async function iniciarPago(method, out) {
       mostrarPedido(data);
     }
     if (data.delivery) { $("panel").close(); return; }
+    if (data.requested_method) { $("panel").close(); return; }
     if (data.method !== method) throw new Error("Revisa el pedido que ya tienes en el chat.");
-    out.parentElement?.querySelector(".pay-methods")?.remove();
+    out.parentElement?.querySelector(":scope > p")?.remove();
     const title = out.parentElement?.querySelector("strong");
     if (title) title.textContent = "Tu pedido de Contacto Digital";
     const items = [];
@@ -727,7 +810,7 @@ async function iniciarPago(method, out) {
       };
       items.push(sent);
     }
-    if (!out.parentElement?.querySelector(":scope > button[data-status]")) items.push(botonEstado());
+    if (!out.parentElement?.querySelector(":scope > button[data-status]")) items.push(botonEstado(), botonCambio());
     out.replaceChildren(...items);
   } catch (err) {
     const p = crear("p", err.message || "Error al generar el enlace de pago.");

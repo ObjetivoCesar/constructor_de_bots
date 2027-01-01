@@ -17,6 +17,7 @@ from app import chat_payment, field_clarification, follow_up, jev, memory as m, 
 from app.checkout import Action, checkout
 from app.config import get_settings
 from app.knowledge import load_knowledge_catalog, source_reference
+from app.interview import interview_status
 from app.llm import generate_completion
 from app.memory import require
 from app.memory_contracts import ClarificationDisplay, Decision, Display, Selection, Send, Summary
@@ -362,6 +363,7 @@ class Pipeline:
 
         with jev.tx() as (db, _):
             state["pedido_actual"] = chat_payment.conversation_context(db, t["conversation_id"])
+        state["entrevista"] = interview_status(ctx["ficha"], prior, state["pedido_actual"])
         library = m.commercial_library()
         plan = self.model("razonador",dict(state,jev=jev_result,
                           orientacion_comercial=library["orientacion"]),decision)
@@ -400,6 +402,7 @@ class Pipeline:
         with jev.tx() as (db, _):
             choice = m.email_choice(db, t["conversation_id"], ctx["ficha"])
             draft["pedido_actual"] = chat_payment.conversation_context(db, t["conversation_id"])
+        draft["entrevista"] = interview_status(ctx["ficha"], prior, draft["pedido_actual"])
         draft["estado_tarjeta"] = {
             "publicar_correo": choice["publish"] if choice else None,
             "subida_fotos": os.getenv("ACTIVAQR_UPLOAD_ENABLED", "0").strip() == "1",

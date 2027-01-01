@@ -113,6 +113,13 @@ class ActivaQRAdapter:
         }
         return self.request("payments/chat/create", body)
 
+    def change_payment_method(self, order_id: str, current_method: str, new_method: str,
+                              idempotency_key: str) -> dict[str, Any]:
+        return self.request("payments/chat/change-method", {
+            "order_id": order_id, "current_method": current_method,
+            "new_method": new_method, "idempotency_key": idempotency_key,
+        })
+
     def payment_status(self, order_id: str, provider: str | None = None) -> dict[str, Any]:
         body = {"order_id": order_id}
         if provider:
