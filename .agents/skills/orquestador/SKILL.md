@@ -23,6 +23,7 @@ Al iniciar cada sesión, o cuando la conversación haya perdido contexto:
 8. Consulta `orquestador-bot/references/glosario.md` (cuándo llamarlo: al redactar propuestas, contratos, prompts, auditorías o explicar términos a César; para qué: mantener **una sola definición en lenguaje claro** por concepto entre sesiones). Consulta también `orquestador-bot/references/arquitectura-local.md`, `orquestador-bot/references/mapa-observabilidad.md` y `orquestador-bot/references/pruebas-validacion.md` cuando la tarea los afecte.
 9. Revisa la skill y contrato del módulo que intervendrá.
 10. Seguimiento H6. Lee el plan y la sesión 45. César autorizó S1–S11 juntos solo en ensayo aislado. Falta validación personal. No confundas descarga con cita guardada.
+11. Sigue la [guía Graphify](../../../docs/operacion/GRAPHIFY.md). Al iniciar, sincroniza y revisa el informe. Antes de rastrear dependencias, consulta el símbolo o ruta y contrasta con el código. Al cerrar, sincroniza de nuevo si cambió código y deja constancia de cualquier fallo de actualización. La memoria oficial prevalece.
 
 No afirmes que leíste un archivo que no pudiste abrir. Si falta un archivo, no es accesible o hay versiones contradictorias, detén la ejecución afectada, informa qué falta y solicita que se restaure o aclare. No sustituyas la documentación por recuerdos del chat.
 
@@ -113,6 +114,14 @@ Clasifica la instrucción:
 
 ## 7. Memoria automática obligatoria (5 capas)
 
+**Código y grafos en cada sesión.** Antes de editar, consulta el [mapa técnico](../../../docs/operacion/GRAPHIFY.md). Después de cada bloque de cambios, incluidas correcciones, altas, renombres y bajas, ejecuta `tmp/graphify/venv/Scripts/python.exe scripts/mapa-codigo.py sync` desde la raíz. Contrasta el registro `tmp/graphify/cambios.jsonl` con los archivos tocados y verifica una ruta afectada en Graphify y en la fuente. Registra en el historial qué cambió, motivo, evidencia y archivos sin cobertura. Si aparece otra carpeta de código, revisa privacidad y amplía la selección antes de darla por cubierta. El grafo refleja el estado actual. Git y las cinco capas conservan la historia.
+
+En cada alta de empresa o producto, aplica la [guía de grafos empresariales](../../../docs/operacion/GRAFOS-EMPRESA.md). Comprueba la raíz, el producto y el aislamiento mediante el Bibliotecario. Nunca envíes conocimiento empresarial a Graphify ni aprendas reglas de negocio directamente del chat. Si aún no se aplicó la migración, informa de ello.
+
+**Código y grafos en cada sesión.** Antes de editar, consulta el [mapa técnico](../../../docs/operacion/GRAPHIFY.md). Después de cada bloque de cambios, incluidas correcciones, altas, renombres y bajas, ejecuta `tmp/graphify/venv/Scripts/python.exe scripts/mapa-codigo.py sync` desde la raíz. Contrasta el registro `tmp/graphify/cambios.jsonl` con los archivos tocados y verifica una ruta afectada en Graphify y en la fuente. Registra en el historial qué cambió, motivo, evidencia y archivos sin cobertura. Si aparece otra carpeta de código, revisa privacidad y amplía la selección antes de darla por cubierta. El grafo refleja el estado actual. Git y las cinco capas conservan la historia.
+
+En cada alta de empresa o producto, aplica la [guía de grafos empresariales](../../../docs/operacion/GRAFOS-EMPRESA.md). Comprueba la raíz, el producto y el aislamiento mediante el Bibliotecario. Nunca envíes conocimiento empresarial a Graphify ni aprendas reglas de negocio directamente del chat. Si aún no se aplicó la migración, informa de ello.
+
 El Orquestador **debe identificar automáticamente los acontecimientos relevantes de cada sesión y registrarlos** sin esperar a que César diga «guarda esto» o «registra aquello».
 
 Distingue siempre las 5 capas de memoria en `orquestador-bot/`:
@@ -164,6 +173,9 @@ Regla permanente: **cada vez que se cree un estándar, guía operativa o contrat
 
 | Documento | Qué es | Cuándo leerlo / actualizarlo |
 |---|---|---|
+| [Graphify](../../../docs/operacion/GRAPHIFY.md) | Mapa local de código y migraciones | Al iniciar, investigar dependencias y cerrar cambios de código |
+| [Grafos por empresa](../../../docs/operacion/GRAFOS-EMPRESA.md) | Raíces, publicación y separación de conocimiento | Antes de altas, cambios de conocimiento o consultas empresariales |
+| [Grafos por empresa](../../../docs/operacion/GRAFOS-EMPRESA.md) | Raíces, publicación y separación de conocimiento | Antes de altas, cambios de conocimiento o consultas empresariales |
 | [Visión fundacional](../../../orquestador-bot/references/vision-fundacional.md) | Intención de César y criterio de fidelidad | Leer al iniciar y aplicar en el apartado 5. La sección 13 enlaza las palabras originales para Astra Comercial |
 | [Empresa, canal y seguimiento](../../../orquestador-bot/insumos-referencia/EMPRESA-CANAL-SEGUIMIENTO-57.md) | Distingue empresa que atiende, titular de la tarjeta, solicitante y agenda externa | Consultar al revisar atribución o seguimiento de Contacto Digital. Para el destino del historial aplicar la precisión de la sesión 58 |
 | [Encargo para Abel](../../../orquestador-bot/insumos-referencia/ABEL-ACTIVAQR-BIBLIOTECARIO-58.md) | Historial de vCards, transición desde CRM V2 y límites del Bibliotecario | Leer al retomar estos temas. El caso de Dona es un ejemplo futuro. El documento no autoriza migraciones ni cruces de empresas |

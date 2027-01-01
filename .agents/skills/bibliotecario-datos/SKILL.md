@@ -20,7 +20,13 @@ inviolable_rules:
 
 # BIBLIOTECARIO DE DATOS — v0.1.0
 
+Para el agente de desarrollo, antes de modificar contratos o persistencia, consulta [Graphify](../../../docs/operacion/GRAPHIFY.md) y verifica las llamadas y tablas en el código, los esquemas JSON y las migraciones. Al terminar, sincroniza el grafo si cambió código o SQL. El índice queda fuera del runtime y no concede acceso a datos.
+
 ## 1. Misión y límites
+
+**Grafos empresariales en ensayo local.** Consulta la [guía de aislamiento](../../../docs/operacion/GRAFOS-EMPRESA.md) antes de dar de alta empresas, consultar relaciones o publicar correcciones. Usa `app/knowledge_graph.py` dentro de `scoped_transaction`. El ámbito y la identidad editorial proceden del servidor. La cuenta del bot carece de publicación. Nunca mezcles productos, ni siquiera para hechos sobre su empresa. Estas operaciones internas no amplían los intents públicos v0.1.0.
+
+**Grafos empresariales en ensayo local.** Consulta la [guía de aislamiento](../../../docs/operacion/GRAFOS-EMPRESA.md) antes de dar de alta empresas, consultar relaciones o publicar correcciones. Usa `app/knowledge_graph.py` dentro de `scoped_transaction`. El ámbito y la identidad editorial proceden del servidor. La cuenta del bot carece de publicación. Nunca mezcles productos, ni siquiera para hechos sobre su empresa. Estas operaciones internas no amplían los intents públicos v0.1.0.
 
 Contrato único de lectura, escritura y corrección sobre PostgreSQL para el motor común **ALL** (`ADR-014`, `ADR-015`, `ADR-016`, `ADR-018`, `ADR-019` con `dbmate`).
 

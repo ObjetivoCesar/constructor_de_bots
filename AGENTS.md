@@ -11,6 +11,9 @@ Este archivo es el **punto de entrada único** para cualquier agente o herramien
    - `orquestador-bot/references/` (`contrato.md`, `vision-fundacional.md`, `plan-maestro-hitos.md`, `metodo-trabajo-iterativo.md`, `bitacora.md`, `evolucion.md`, `productos.md`, `decisiones.md`, `pendientes.md`, `glosario.md`)
 3. Respeta el estándar oficial de carpetas y ubicaciones:
    - `docs/standards/ESTANDAR-ORGANIZACION-PROYECTO.md`
+4. Tras leer la memoria, sincroniza y consulta [Graphify](docs/operacion/GRAPHIFY.md). Actualiza el grafo tras cambios de código antes de cerrar la sesión.
+5. Para altas y conocimiento de empresas, sigue [Grafos por empresa](docs/operacion/GRAFOS-EMPRESA.md). Mantén los datos comerciales fuera del grafo técnico.
+5. Para altas y conocimiento de empresas, sigue [Grafos por empresa](docs/operacion/GRAFOS-EMPRESA.md). Mantén los datos comerciales fuera del grafo técnico.
 
 ## Reglas cortas inviolables
 

@@ -13,6 +13,7 @@ Antes de ejecutar cualquier tarea, responder con propuestas técnicas o modifica
 2. Ejecuta el protocolo de inicio de sesión definido en `orquestador-bot/references/protocolo-inicio-sesion.md`.
 3. Lee directamente los documentos obligatorios en `orquestador-bot/references/`. Nunca sustituyas la lectura de archivos por recuerdos de conversaciones anteriores.
 4. Si falta un documento obligatorio, detente e informa exactamente qué archivo falta.
+5. Tras recuperar la memoria, sincroniza y consulta el [grafo local Graphify](../docs/operacion/GRAPHIFY.md). Comprueba las relaciones en la fuente y vuelve a sincronizar tras cambios de código, antes del relevo. Informa si quedó desactualizado.
 
 ## 2. Fuente única de verdad
 
@@ -41,6 +42,8 @@ César no debe tener que pedir «guarda esto» o «registra aquello». El Orques
 No inventes modificaciones ni resultados que no puedas comprobar.
 
 ## 5. Aislamiento local y seguridad
+
+- Aplica [Grafos por empresa](../docs/operacion/GRAFOS-EMPRESA.md) al crear empresas o productos. Solo el Bibliotecario gestiona conocimiento con ámbito verificado y fuente aprobada. Graphify queda reservado al código.
 
 - Etapa local aislada: prohibido conectar producción, WhatsApp, redes sociales, cobros o bases de datos anteriores.
 - Nunca exponer claves API en frontend, repositorio, chats o logs.

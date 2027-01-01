@@ -1,6 +1,5 @@
 """Adaptador de texto público. La sesión determina el contacto y el historial."""
 import os
-from urllib.parse import urlsplit
 import secrets
 from collections import deque
 from threading import BoundedSemaphore, Lock
@@ -15,8 +14,9 @@ from typing import Literal
 import hashlib
 import logging
 from app import handoffs, integrated, jev, memory, photo_bridge
-from app import activaqr_persistence
-from app.activaqr_adapter import ActivaQRAdapter, ActivaQRError
+from app import activaqr_persistence, chat_payment
+from app.checkout import ActivaQR
+from app.activaqr_adapter import ActivaQRError
 from app.config import get_settings
 from app.memory_contracts import ClarificationDisplay, Display, Send
 from app.stt import normalize_audio_upload, transcribe_audio
@@ -174,7 +174,7 @@ def snapshot(db, cid, contact=None):
             "aclaraciones": memory.active_clarifications(db, cid),
             "ficha": ficha, "email_choice": choice,
             "upload_enabled": photo_bridge.upload_enabled(),
-            "chat_extras_enabled": False}
+            "chat_extras_enabled": True, "payment": chat_payment.public(chat_payment.current(db, cid))}
 
 
 class EmailChoice(BaseModel):
@@ -369,96 +369,41 @@ def _payment_profile(db, contact: UUID, cid: UUID, fallback_name: str | None, *,
     return {"name": name, "email": email, "whatsapp": whatsapp}
 
 
-def _normalize_payphone_url(url: str | None, base_url: str) -> str | None:
-    if not url or not isinstance(url, str):
-        return None
-    cleaned = url.strip()
-    if cleaned.startswith("https://www.activaqr.com/pagar/payphone/"):
-        return cleaned.replace("https://www.activaqr.com/", f"{base_url.rstrip('/')}/", 1)
-    return cleaned if cleaned.startswith("https://") else None
+def _payment_adapter():
+    return ActivaQR(os.getenv("ACTIVAQR_ADMIN_KEY", "").strip(),
+                    os.getenv("ACTIVAQR_BASE_URL", "").strip() or "https://activaqr.com")
 
 
-@router.post("/{cid}/pay")
+@router.post("/{cid}/pay", dependencies=[Depends(available_slot)])
 def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
-    settings = get_settings()
-    admin_key = os.getenv("ACTIVAQR_ADMIN_KEY", "").strip()
-    base_url = (os.getenv("ACTIVAQR_BASE_URL", "https://activaqr.com") or "https://activaqr.com").strip().rstrip("/")
-    if not admin_key:
-        raise HTTPException(
-            503,
-            "Los pagos en línea aún no tienen clave administrativa configurada en el servidor.",
-        )
     with jev.tx() as (db, scope):
-        current, contact, _, name = session(request, db, scope)
+        current, contact, aid, name = session(request, db, scope)
         if current != cid:
             raise HTTPException(409, "La sesión no coincide.")
         fields = memory.dossier(db, contact, cid)
         profile = _payment_profile(db, contact, cid, name, fields=fields)
-        if profile["email"]:
-            memory.require_public_email(db, cid, fields, profile["email"])
-    missing = [label for key, label in (("email", "tu correo"), ("whatsapp", "tu WhatsApp público"))
-               if not profile[key]]
-    if missing:
-        raise HTTPException(422, "Vuelve al chat y escribe " + " y ".join(missing) + " para continuar.")
-    order_id = _payment_order_id(cid)
-    try:
-        data = ActivaQRAdapter(admin_key, base_url).create_payment(
-            order_id, body.method, profile["name"], profile["email"],
-            profile["whatsapp"],
-        )
-    except ActivaQRError as exc:
-        if exc.status_code in (401, 403):
-            raise HTTPException(502, "ActivaQR rechazó la credencial del servidor.") from None
-        msg = exc.payload.get("error") if isinstance(exc.payload, dict) else None
-        raise HTTPException(502, msg or "No se pudo crear el link de pago. Intenta de nuevo.") from None
-    if data.get("order_id", order_id) != order_id or data.get("method", body.method) != body.method:
-        raise HTTPException(502, "El enlace no corresponde a tu pedido.")
-    raw_url = data.get("payment_url")
-    if body.method == "transfer":
+        missing = [label for key, label in (("email", "tu correo"), ("whatsapp", "tu WhatsApp público"))
+                   if not profile[key]]
+        if missing:
+            raise HTTPException(422, "Vuelve al chat y escribe " + " y ".join(missing) + " para continuar.")
+        memory.require_public_email(db, cid, fields, profile["email"])
         try:
-            link = urlsplit(raw_url if isinstance(raw_url, str) else "")
-        except ValueError:
-            link = None
-        if (not link or link.scheme != "https" or link.netloc.lower() not in
-                {"activaqr.com", "www.activaqr.com", urlsplit(base_url).netloc.lower()}):
-            raise HTTPException(502, "No hay un enlace seguro para el comprobante. No lo adjuntes como foto.")
-    payment_url = (
-        _normalize_payphone_url(raw_url, base_url)
-        if body.method == "payphone"
-        else raw_url
-    )
-    return {
-        "order_id": data.get("order_id", order_id),
-        "method": data.get("method", body.method),
-        "amount_usd": data.get("amount_usd"),
-        "payment_url": payment_url,
-        "message": data.get("message"),
-        "bank_details": data.get("bank_details"),
-    }
+            return chat_payment.begin(db, scope, cid, contact, aid, _payment_adapter(),
+                                      _payment_order_id(cid), body.method, profile)
+        except ActivaQRError:
+            raise HTTPException(502, "No pudimos abrir el pedido. Intenta de nuevo.") from None
 
 
-@router.get("/{cid}/pay/status")
+@router.post("/{cid}/pay/status", dependencies=[Depends(available_slot)])
 def check_payment_status(cid: UUID, request: Request):
-    admin_key = os.getenv("ACTIVAQR_ADMIN_KEY", "").strip()
-    base_url = (os.getenv("ACTIVAQR_BASE_URL", "https://activaqr.com") or "https://activaqr.com").strip().rstrip("/")
-    if not admin_key:
-        raise HTTPException(503, "Los pagos en línea aún no están habilitados en el servidor.")
     with jev.tx() as (db, scope):
-        if session(request, db, scope)[0] != cid:
+        current, contact, aid, _ = session(request, db, scope)
+        if current != cid:
             raise HTTPException(409, "La sesión no coincide.")
-    order_id = _payment_order_id(cid)
-    try:
-        data = ActivaQRAdapter(admin_key, base_url).payment_status(order_id)
-    except ActivaQRError:
-        raise HTTPException(502, "No se pudo verificar el pago en ActivaQR.") from None
-    if (not isinstance(data, dict) or not isinstance(data.get("verified"), bool)
-            or data.get("order_id", order_id) != order_id):
-        raise HTTPException(502, "No se pudo verificar el estado del pago.")
-    return {
-        "order_id": data.get("order_id", order_id),
-        "verified": data["verified"],
-        "payments": data.get("payments") or [],
-    }
+        try:
+            return chat_payment.confirm(db, scope, cid, contact, aid, _payment_adapter())
+        except ActivaQRError:
+            raise HTTPException(502, "No pudimos completar la consulta. Vuelve a comprobar sin pagar de nuevo.") from None
 
 
 @router.post("/{cid}/{tid}/advance", dependencies=[Depends(available_slot)])

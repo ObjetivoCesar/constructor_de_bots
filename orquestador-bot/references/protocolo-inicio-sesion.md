@@ -15,7 +15,8 @@ Evitar que una instrucción se ejecute desde memoria incompleta, que se ignore u
 7. Leer `orquestador-bot/references/bitacora.md`, `orquestador-bot/references/evolucion.md`, `orquestador-bot/references/productos.md`, `orquestador-bot/references/decisiones.md` y `orquestador-bot/references/pendientes.md`.
 8. Identificar tarea, producto, hito, microobjetivo, módulo y documentos específicos.
 9. Leer skill/contrato del módulo antes de delegarle trabajo.
-10. Entregar a César el relevo breve.
+10. Sincronizar el [grafo local Graphify](../../docs/operacion/GRAPHIFY.md) y consultar el resumen del informe. Para dependencias, buscar el símbolo relevante y comprobar el resultado en la fuente.
+11. Entregar a César el relevo breve.
 
 ## Contenido del relevo
 
@@ -48,6 +49,7 @@ César no debe tener que pedir «guarda esto». Antes de terminar cualquier bloq
 - **Decisiones:** registrar si se aprobó una nueva regla o decisión (ADR).
 - **Pendientes:** actualizar asuntos abiertos, bloqueos y el siguiente paso.
 - **Hitos:** actualizar el estado del hito únicamente con evidencia comprobada y validación de César cuando corresponda.
+- **Graphify:** después del último cambio de código o migraciones, ejecutar `sync` y verificar el resultado. Si falla, registrar el bloqueo en pendientes y trabajar desde las fuentes hasta regenerarlo.
 
 ## Prueba mínima de fidelidad
 

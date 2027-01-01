@@ -93,6 +93,12 @@ def upload(raw, ext, mime, slug):
 
 
 def payment(url, **kwargs):
+    if url.endswith("/api/orders/bot-create"):
+        body = kwargs["json"]
+        assert body["contact_id"] == "demo" and body["payment_method"] == "transfer"
+        assert body["foto_url"].endswith("/2.webp")
+        links = {k:"https://activaqr.invalid/test" for k in ("card_url","vcf_url","qr_url")}
+        return httpx.Response(200, json=dict(success=True, action="created", plan="digital", status="pagado", **links))
     assert url == "https://activaqr.invalid/api/payments/chat/create"
     payments.append(kwargs["json"])
     return httpx.Response(200, json=dict(success=True, payment_url="https://activaqr.invalid/banco"))
@@ -101,7 +107,12 @@ def payment(url, **kwargs):
 def status(url, **kwargs):
     assert url == "https://activaqr.invalid/api/payments/status"
     checks.append(url)
-    return httpx.Response(200, json=dict(verified=len(checks) == 2))
+    order = payments[0]["order_id"]
+    assert kwargs["params"] == dict(order_id=order, provider="transfer")
+    paid = len(checks) == 2
+    row = dict(provider="transfer", amount_cents=4025, currency="USD",
+               status="verified" if paid else "pending", verified_at="2027-01-01T00:00:00Z" if paid else None)
+    return httpx.Response(200, json=dict(success=True, order_id=order, verified=paid, payments=[row]))
 
 
 def intercept(route):
@@ -137,6 +148,7 @@ def attach():
 
 
 with (
+    patch("app.activaqr_persistence.sync_current", return_value={"contact_id":"demo"}),
     patch.object(engine, "generate_completion", fake_completion),
     patch.object(engine, "run_jev", lambda body: {"modelo":"sim", "alternativas":{}, "orientacion":"directo"}),
     patch.object(engine, "check_provider", lambda: None),
@@ -155,7 +167,7 @@ with (
     ready()
     page.click("#adjuntar")
     page.click('[data-pick="receipt"]')
-    page.get_by_text("Ver datos y subir comprobante", exact=True).click()
+    page.get_by_text("Preparar transferencia", exact=True).click()
     page.get_by_text("Vuelve al chat", exact=False).wait_for()
     assert not payments
     page.click("#volver")
@@ -220,24 +232,24 @@ with (
     page.clock.install()
     attach()
     page.get_by_text("Es un comprobante").click()
-    page.get_by_text("Ver datos y subir comprobante",exact=True).click()
-    page.get_by_text("Ya subí el comprobante").click()
+    page.get_by_text("Preparar transferencia",exact=True).click()
+    page.get_by_text("Recordarme la revisión en 10 y 20 minutos").click()
     assert len(uploads) == 2 and len(payments) == 1
     assert "x" not in payments[0] and "foto_url" not in payments[0]
     page.clock.fast_forward(600001)
     page.wait_for_function("document.querySelector('#seguimiento').textContent.includes('pendiente')")
     page.clock.fast_forward(600001)
-    page.wait_for_function("document.querySelector('#seguimiento').textContent.includes('confirmó')")
+    page.wait_for_function("document.querySelector('#pedido').textContent.includes('Pago confirmado')")
     assert len(checks) == 2 and not errors, errors
     print("OK comprobante separado y consultas a 10 y 20 minutos")
     with patch.dict(os.environ, ACTIVAQR_UPLOAD_ENABLED="0", ACTIVAQR_CHAT_EXTRAS_ENABLED="0"):
         page.reload()
         ready()
         attach()
-        page.get_by_text("Probar sin guardar").click()
-        assert "no se guardó" in page.inner_text("#aviso") and len(uploads) == 2
+        page.get_by_text("Vista previa en esta pestaña").click()
+        assert "No se publica" in page.inner_text("#aviso") and len(uploads) == 2
         page.click("#pagar-btn")
-        assert "todavía no los envía" in page.inner_text("dialog")
+        assert "Ver QR" in page.inner_text("dialog")
         assert not errors, errors
     print("OK faltan datos, cabecera móvil y modo sin subida")
     browser.close()

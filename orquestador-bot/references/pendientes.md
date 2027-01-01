@@ -339,3 +339,13 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
 - [ ] Sesión 60 · **Microobjetivo 2, después del anterior:** botón persistente «Ya pagué, comprobar» asociado al método e importe guardados en servidor. Consultar `payments/status` con `order_id+provider`, validar fila/importe/USD/`verified_at`/transacción y solo entonces llamar `bot-create` con el mismo método/importe y `contact_id`; entregar vCard/QR en chat y conservar idempotencia. Si la respuesta es negativa, el botón debe volver a quedar disponible y persistir tras recargar; cada nuevo clic repite la consulta con el mismo pedido/método, sin crear otro pago ni emitir. Compartir validación con `checkout.py`, sin confiar en `verified` global ni emitir con transferencia pendiente.
 - [ ] Sesión 60 · Confirmar configuración de ActivaQR para la integración: `BIBLIOTECARIO_API_KEY` (o nombre acordado), UUID de compañía/producto y `connection_id` por entorno. Hoy `compose.yaml` y `compose.vps.yaml` no los inyectan; no pegar valores secretos en chat/documentos.
 - [ ] Sesión 60 · Fijar identidad de la conversación web antes de implementar persistencia: handoff de WhatsApp puede recuperar `phone_e164` desde `handoff`; web directa no tiene teléfono al abrir. Confirmar con el contrato/Abel cómo asociar o deduplicar después ese contacto cuando entregue su WhatsApp. No inventar fusión de clientes.
+
+## Sesión 61 · 2027-01-01 · Grafos técnicos y empresariales
+- [ ] César valida el mapa de código y el ensayo de separación empresarial. Antes de activar publicaciones fuera del ensayo, integrar autorización editorial por ámbito y comprobación de fuentes. Migración 12 sin aplicar en bases habituales. No habilitar aprendizaje directo del chat. Se mantienen pendientes de sesión 60. [Evidencia](../historial-sesiones/SESION-2027-01-01-61.md).
+
+## Sesión 62 · 2027-01-01 · Botón de pago y aviso de fotos
+- [ ] Mantener el microobjetivo 2 de sesión 60. Revisar por separado la habilitación de fotos y aclarar que el comprobante debe seleccionarse en la página de transferencia. [Diagnóstico](../historial-sesiones/SESION-2027-01-01-62.md)
+
+- [ ] Sesión 62 · Actualiza el microobjetivo 2 de sesión 60. Implementado localmente. César prueba en la demo transferencia, pendiente, recarga y entrega. Pendientes de comprobar en entorno autorizado la integración, fotos públicas, migración 13 y despliegue. Revisar cambio de método y pedidos anteriores antes de publicar. [Sesión 62](../historial-sesiones/SESION-2027-01-01-62.md).
+
+- [ ] Sesión 62 · Confirmar que ActivaQR reserva verified para aprobación definitiva, qué coteja del titular e importe y cómo comunica revocaciones. La prueba de interfaz simulada no acredita el OCR ni el pago real.

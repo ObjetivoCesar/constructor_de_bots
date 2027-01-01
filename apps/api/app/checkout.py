@@ -1,5 +1,6 @@
 """Pedidos por versión. Solo el servidor puede conectar un adaptador de cobro."""
 import os
+from datetime import datetime
 import re
 from typing import Literal
 from urllib.parse import urlsplit
@@ -70,6 +71,27 @@ def safe_url(value, hosts):
         raise HTTPException(502,"Enlace no válido.") from None
     check(u.scheme=="https" and u.netloc in hosts,"Dominio de entrega no válido.",502)
     return value
+
+
+def verified_entry(entries, order, method, cents, *, strict=False):
+    paid = [p for p in entries if isinstance(p, dict) and p.get("provider") == method
+            and p.get("status") == "verified"]
+    if len(paid) != 1:
+        return False
+    item = paid[0]
+    if (item.get("order_id", order) != order or item.get("amount_cents") != cents
+            or cents != AMOUNTS[method] or item.get("currency") not in (None, "USD")):
+        return False
+    if strict and (item.get("currency") != "USD" or not isinstance(item.get("verified_at"), str)
+                   or not item["verified_at"].strip()):
+        return False
+    if strict:
+        try:
+            datetime.fromisoformat(item["verified_at"])
+        except ValueError:
+            return False
+    tx = item.get("provider_transaction_id")
+    return method == "transfer" or (isinstance(tx, str) and bool(tx.strip()))
 
 
 class ActivaQR(ActivaQRAdapter):
@@ -172,14 +194,7 @@ class ActivaQR(ActivaQRAdapter):
                           and item.get("amount_cents") == row["amount_cents"] == AMOUNTS["payphone"])
                     return False, {"url": self.payphone_url(item["payment_url"])}
             return False, {}
-        paid = [p for p in entries if p.get("status") == "verified"]
-        currency = paid[0].get("currency") if len(paid) == 1 else None
-        check(len(paid) == 1 and paid[0].get("order_id", str(row["id"])) == str(row["id"])
-              and currency in (None, "USD")
-              and paid[0].get("amount_cents") == row["amount_cents"] == AMOUNTS[row["provider"]])
-        if row["provider"] in ("paypal", "payphone"):
-            check(isinstance(paid[0].get("provider_transaction_id"), str)
-                  and paid[0].get("provider_transaction_id"))
+        check(verified_entry(entries, str(row["id"]), row["provider"], row["amount_cents"]))
         return True, {}
 
     def delivery(self, row):

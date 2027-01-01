@@ -108,11 +108,16 @@ async function render(snapshot) {
     throw new Error("session");
   }
   cid = snapshot.conversation;
+  mostrarPedido(snapshot.payment);
   uploadEnabled = snapshot.upload_enabled === true;
+  if (!uploadEnabled && !localPhotoUrl && !snapshot.ficha?.foto_url) {
+    try { localPhotoUrl = sessionStorage.getItem("preview-photo-" + cid); } catch {}
+  }
   extrasEnabled = snapshot.chat_extras_enabled === true;
   if (snapshot.ficha && typeof snapshot.ficha === "object") {
     lastFicha = snapshot.ficha;
-    if (uploadEnabled && lastFicha.foto_url && localPhotoUrl) {
+    if ((uploadEnabled || lastFicha.foto_url) && localPhotoUrl) {
+      try { sessionStorage.removeItem("preview-photo-" + cid); } catch {}
       URL.revokeObjectURL(localPhotoUrl);
       localPhotoUrl = null;
     }
@@ -374,7 +379,7 @@ async function avanzar() {
       await cerrarTurno(snapshot);
     }
     delete retomar.dataset.resume;
-    aviso.textContent = localPhotoUrl ? "La foto es temporal. Se perderá al recargar." : "";
+    aviso.textContent = localPhotoUrl ? "Foto solo para la vista previa en esta pestaña. No se publica." : "";
   } catch (err) {
     retomar.dataset.resume = "1";
     if (err.message === "401") {
@@ -421,6 +426,9 @@ document.querySelectorAll(".sheet-item").forEach(item => {
 });
 
 function advertirExtras(wrap) {
+  if (localPhotoUrl) {
+    wrap.append(crear("p", "La foto de vista previa no se incluirá en el Contacto Digital."));
+  }
   if (!extrasEnabled && Object.keys(lastFicha).some(key =>
       !["nombre","empresa","profesion","ciudad","cargo","telefono","correo","web","direccion"].includes(key))) {
     wrap.append(crear("p", "La foto y los datos opcionales se ven en la vista previa, pero este enlace de pago todavía no los envía a ActivaQR."));
@@ -429,10 +437,18 @@ function advertirExtras(wrap) {
 
 function abrirComprobante() {
   limpiarFotoPendiente();
+  if (pedido) {
+    if (pedido.method !== "transfer" || pedido.delivery) {
+      $("panel").close();
+      aviso.textContent = "Revisa el pedido que ya tienes en el chat. No repitas el pago.";
+      return;
+    }
+    return abrirPagos();
+  }
   const wrap = crear("div");
   wrap.append(crear("strong", "Comprobante de transferencia"),
-    crear("p", "Súbelo en la página de ActivaQR. No lo envíes como foto de tu contacto. Si ya pagaste, no vuelvas a transferir."));
-  const link = crear("button", "Ver datos y subir comprobante");
+    crear("p", "Selecciona el archivo en la página de transferencia de ActivaQR. La imagen del chat no se envía. Si ya pagaste, no vuelvas a transferir."));
+  const link = crear("button", "Preparar transferencia");
   const out = crear("div");
   link.onclick = async () => {
     link.disabled = true;
@@ -442,40 +458,99 @@ function abrirComprobante() {
     } finally { link.disabled = false; }
   };
   advertirExtras(wrap);
-  wrap.append(link, out, botonEstado());
+  wrap.append(link, out);
   mostrar(wrap);
 }
 
 let timerTransfer;
 const transferKey = () => "chat-transfer-" + cid;
-async function consultarEstado() {
-  try {
-    const res = await fetch("/api/chat/" + cid + "/pay/status", {cache: "no-store", credentials: "same-origin"});
-    const info = await res.json();
-    if (!res.ok || typeof info.verified !== "boolean") throw new Error();
-    if (info.verified) {
-      clearTimeout(timerTransfer);
-      try { sessionStorage.removeItem(transferKey()); } catch {}
-      $("seguimiento").hidden = true;
-      return "ActivaQR confirmó el pago.";
-    }
-    return "La confirmación sigue pendiente. Si ya pagaste, no repitas la transferencia.";
-  } catch {
-    return "No pudimos consultar el estado. Intenta de nuevo sin repetir el pago.";
+let pedido = null;
+let comprobando = false;
+function entregaConfirmada(data) {
+  return data?.verified === true && data.delivery &&
+    ["card_url", "vcf_url", "qr_url"].every(key => typeof data.delivery[key] === "string" && data.delivery[key]);
+}
+function mostrarPedido(data, mensaje = "") {
+  // También al restaurar el chat exigimos confirmación y entrega completa del servidor.
+  if (data?.delivery && !entregaConfirmada(data)) {
+    data = {...data, verified: false, delivery: null};
+    mensaje = "Falta confirmar la entrega. Vuelve a comprobar sin repetir el pago.";
   }
+  if (pedido && !data) return;
+  pedido = data;
+  const box = $("pedido");
+  box.hidden = !data;
+  box.replaceChildren();
+  if (!data) return;
+  $("pagar-btn").textContent = data.delivery ? "Listo" : "Pedido";
+  $("pagar-btn").setAttribute("aria-label", data.delivery ? "Ver entrega" : "Ver pedido");
+  if (data.delivery) {
+    clearTimeout(timerTransfer);
+    try { sessionStorage.removeItem(transferKey()); } catch {}
+    $("seguimiento").hidden = true;
+    box.append(crear("p", "Pago confirmado · Tu Contacto Digital está listo"));
+    for (const [key, label] of [["card_url","Ver tarjeta"],["vcf_url","Guardar contacto"],["qr_url","Ver QR"]]) {
+      const link = crear("a", label);
+      link.href = data.delivery[key];
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      box.append(link);
+    }
+    return;
+  }
+  const medio = {transfer:"Transferencia", paypal:"PayPal", payphone:"PayPhone"}[data.method];
+  box.append(crear("span", medio + " · USD " + data.amount_usd), botonEstado());
+  if (mensaje) box.append(crear("p", mensaje));
+}
+async function consultarEstado() {
+  if (comprobando || !pedido || pedido.delivery) return "";
+  comprobando = true;
+  document.querySelectorAll("button[data-status]").forEach(b => {
+    b.disabled = true;
+    b.textContent = "Comprobando…";
+  });
+  let mensaje;
+  try {
+    const res = await fetch("/api/chat/" + cid + "/pay/status", {
+      method: "POST", cache: "no-store", credentials: "same-origin"
+    });
+    const info = await res.json();
+    if (!res.ok || info.order_id !== pedido.order_id || info.method !== pedido.method) {
+      mensaje = typeof info.detail === "string" ? info.detail : "No se pudo verificar el pedido.";
+      mensaje += " No repitas el pago.";
+    } else if (entregaConfirmada(info)) {
+      pedido = info;
+      if ($("panel").open && $("panel").querySelector("button[data-status]")) $("panel").close();
+      mensaje = "ActivaQR confirmó el pago.";
+    } else {
+      mensaje = "Confirmación pendiente. Vuelve a comprobar en unos minutos sin pagar otra vez.";
+    }
+  } catch {
+    mensaje = "No pudimos consultar el estado. Intenta de nuevo sin repetir el pago.";
+  } finally {
+    comprobando = false;
+    mostrarPedido(pedido, mensaje);
+    document.querySelectorAll("button[data-status]").forEach(b => {
+      b.disabled = false;
+      b.textContent = "Ya pagué, comprobar";
+    });
+  }
+  return mensaje;
 }
 function botonEstado() {
-  const btn = crear("button", "Consultar estado del pago");
+  const btn = crear("button", "Ya pagué, comprobar");
   btn.type = "button";
   btn.dataset.status = "1";
-  btn.onclick = async () => {
-    btn.disabled = true;
-    btn.textContent = await consultarEstado() + " Volver a consultar";
-    btn.disabled = false;
+  btn.disabled = comprobando;
+  btn.onclick = () => {
+    $("panel").close();
+    $("panel").classList.remove("pay-open");
+    consultarEstado();
   };
   return btn;
 }
 function restaurarSeguimiento() {
+  if (pedido?.method !== "transfer" || pedido.delivery) return;
   try {
     const data = JSON.parse(sessionStorage.getItem(transferKey()));
     if (data && Number.isFinite(data.start) && [10,20,30].includes(data.minutes)) {
@@ -493,14 +568,9 @@ function programarSeguimiento(data) {
   if (data.minutes > 20) return;
   const key = transferKey();
   timerTransfer = setTimeout(async () => {
-    if (key !== transferKey()) return;
+    if (key !== transferKey() || pedido?.delivery) return;
     const message = await consultarEstado();
-    if (key !== transferKey()) return;
-    if (box.hidden) {
-      box.hidden = false;
-      box.textContent = message;
-      return;
-    }
+    if (key !== transferKey() || pedido?.delivery) return;
     programarSeguimiento({start: data.start, minutes: data.minutes + 10, message});
   }, Math.max(0, data.start + data.minutes * 60000 - Date.now()));
 }
@@ -511,6 +581,18 @@ async function abrirPagos() {
     return;
   }
   const wrap = document.createElement("div");
+  if (pedido?.delivery) {
+    for (const item of $("pedido").children) wrap.append(item.cloneNode(true));
+    return mostrar(wrap);
+  }
+  if (pedido) {
+    wrap.append(crear("strong", "Tu pedido de Contacto Digital"));
+    if (pedido.method === "transfer") wrap.append(crear("p", "Selecciona el comprobante en la página de ActivaQR. Si ya transferiste, no repitas el pago."));
+    const out = crear("div");
+    wrap.append(out);
+    mostrar(wrap);
+    return iniciarPago(pedido.method, out);
+  }
   const title = crear("strong", "Elige tu método de pago");
   const sub = crear("small", "Contacto Digital · ActivaQR");
   const list = document.createElement("div");
@@ -546,15 +628,24 @@ async function abrirPagos() {
 async function iniciarPago(method, out) {
   out.replaceChildren(crear("p", "Generando enlace de pago…"));
   try {
-    const res = await fetch("/api/chat/" + cid + "/pay", {
-      method: "POST", cache: "no-store", credentials: "same-origin",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({method}),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo generar el enlace de pago.");
+    let data = pedido;
+    if (!data) {
+      const res = await fetch("/api/chat/" + cid + "/pay", {
+        method: "POST", cache: "no-store", credentials: "same-origin",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({method}),
+      });
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof data.detail === "string" ? data.detail : "No se pudo generar el enlace de pago.");
+      }
+      mostrarPedido(data);
     }
+    if (data.delivery) { $("panel").close(); return; }
+    if (data.method !== method) throw new Error("Revisa el pedido que ya tienes en el chat.");
+    out.parentElement?.querySelector(".pay-methods")?.remove();
+    const title = out.parentElement?.querySelector("strong");
+    if (title) title.textContent = "Tu pedido de Contacto Digital";
     const items = [];
     if (data.message || data.order_id) {
       const box = document.createElement("div");
@@ -582,7 +673,7 @@ async function iniciarPago(method, out) {
       items.push(a);
     }
     if (method === "transfer" && data.payment_url) {
-      const sent = crear("button", "Ya subí el comprobante");
+      const sent = crear("button", "Recordarme la revisión en 10 y 20 minutos");
       sent.type = "button";
       sent.onclick = () => {
         programarSeguimiento({start: Date.now(), minutes: 10,
@@ -829,7 +920,7 @@ document.querySelector("form").onsubmit = async event => {
     const wrap = crear("div");
     const thumb = $("fotos").querySelector("img").cloneNode();
     thumb.style.maxHeight = "22dvh";
-    const ok = crear("button", uploadEnabled ? "Sí, usar como foto o logo" : "Probar sin guardar");
+    const ok = crear("button", uploadEnabled ? "Sí, usar como foto o logo" : "Vista previa en esta pestaña");
     const receipt = crear("button", "Es un comprobante");
     const cancel = crear("button", "Quitar imagen");
     ok.onclick = () => {
@@ -839,8 +930,8 @@ document.querySelector("form").onsubmit = async event => {
     };
     receipt.onclick = abrirComprobante;
     cancel.onclick = () => { $("panel").close(); limpiarFotoPendiente(); aviso.textContent = ""; };
-    const question = uploadEnabled ? "¿Quieres que esta imagen sea pública en tu Contacto Digital?" :
-      "La subida de fotos está desactivada. Puedes probar esta imagen en la vista previa hasta que recargues la página.";
+    const question = uploadEnabled ? "¿Es una foto pública para tu Contacto Digital o un comprobante privado de transferencia?" :
+      "¿Para qué es la imagen? La foto o el logo solo se verá en esta pestaña. Para enviar un comprobante, selecciónalo en la página de transferencia.";
     wrap.append(thumb, crear("p", question), ok, receipt, cancel);
     mostrar(wrap);
     return;
@@ -858,10 +949,21 @@ document.querySelector("form").onsubmit = async event => {
       } else if (up?.simulated) {
         if (localPhotoUrl) URL.revokeObjectURL(localPhotoUrl);
         localPhotoUrl = URL.createObjectURL(pendingPhoto.blob);
+        const key = "preview-photo-" + cid;
+        try {
+          sessionStorage.removeItem(key);
+          const encoded = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(pendingPhoto.blob);
+          });
+          sessionStorage.setItem(key, encoded);
+        } catch { /* La vista previa en memoria sigue disponible. */ }
         outgoingText = rawText;
         limpiarFotoPendiente();
         renderPreviewCard();
-        aviso.textContent = "La foto no se guardó. Se perderá al recargar." +
+        aviso.textContent = "Foto solo para la vista previa en esta pestaña. No se publica." +
           (window.VCardPreview.normalize(previewFicha()).ready ? "" : " Escribe tu nombre o negocio para ver la vista previa.");
         if (!outgoingText.trim()) { busy = false; controls(); return; }
       } else {
