@@ -55,7 +55,7 @@ class ActivaQRAdapter:
         return headers
 
     def request(self, path: str, body: dict[str, Any] | None = None, *, read: bool = False,
-                auth: str = "admin") -> dict[str, Any]:
+                auth: str = "admin", method: str | None = None) -> dict[str, Any]:
         """Ejecuta una operación JSON y devuelve el objeto de respuesta.
 
         Los errores HTTP se elevan como ActivaQRError con el código estable de
@@ -64,7 +64,12 @@ class ActivaQRAdapter:
         url = f"{self.base_url}/api/{path.lstrip('/')}"
         headers = self._headers(auth)
         try:
-            if read:
+            if method:
+                response = httpx.request(
+                    method.upper(), url, headers=headers, json=body or {}, timeout=self.timeout,
+                    follow_redirects=False, trust_env=False,
+                )
+            elif read:
                 response = httpx.get(
                     url, headers=headers, params=body or {}, timeout=self.timeout,
                     follow_redirects=False, trust_env=False,
@@ -129,8 +134,48 @@ class ActivaQRAdapter:
 
     # Bibliotecario ---------------------------------------------------
     def bibliotecario(self, path: str, body: dict[str, Any] | None = None, *,
-                      read: bool = False) -> dict[str, Any]:
-        return self.request(path, body, read=read, auth="bibliotecario")
+                      read: bool = False, method: str | None = None) -> dict[str, Any]:
+        return self.request(path, body, read=read, auth="bibliotecario", method=method)
+
+    def create_conversation(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self.bibliotecario("bibliotecario/v1/conversations", payload)
+
+    def get_conversation(self, conversation_id: str, company_id: str,
+                         product_id: str) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/conversations/{conversation_id}",
+            {"company_id": company_id, "product_id": product_id}, read=True,
+        )
+
+    def update_contact(self, contact_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/contacts/{contact_id}", payload, method="PATCH",
+        )
+
+    def create_turn(self, conversation_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/conversations/{conversation_id}/turns", payload,
+        )
+
+    def update_turn(self, conversation_id: str, turn_id: str,
+                    payload: dict[str, Any]) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/conversations/{conversation_id}/turns/{turn_id}",
+            payload, method="PATCH",
+        )
+
+    def create_message(self, conversation_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/conversations/{conversation_id}/messages", payload,
+        )
+
+    def list_messages(self, conversation_id: str, company_id: str, product_id: str,
+                      *, page: int = 1, limit: int = 200) -> dict[str, Any]:
+        return self.bibliotecario(
+            f"bibliotecario/v1/conversations/{conversation_id}/messages",
+            {"company_id": company_id, "product_id": product_id,
+             "page": page, "limit": limit}, read=True,
+        )
 
     def create_vcard_request(self, payload: dict[str, Any]) -> dict[str, Any]:
         return self.bibliotecario("bibliotecario/vcard-requests", payload)

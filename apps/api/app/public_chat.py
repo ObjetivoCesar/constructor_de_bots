@@ -13,7 +13,9 @@ from pydantic import BaseModel, ConfigDict, StrictBool
 from typing import Literal
 
 import hashlib
+import logging
 from app import handoffs, integrated, jev, memory, photo_bridge
+from app import activaqr_persistence
 from app.activaqr_adapter import ActivaQRAdapter, ActivaQRError
 from app.config import get_settings
 from app.memory_contracts import ClarificationDisplay, Display, Send
@@ -131,6 +133,28 @@ def session(request, db, scope, response=None):
     return cid, memory.owner(db, token, cid), None, None
 
 
+def _persist_remote(cid: UUID, contact: UUID, attribution_id: UUID | None, *,
+                    turn_id: UUID | None = None, all_turns: bool = False,
+                    verify: bool = False) -> dict:
+    """Confirma en ActivaQR después del commit local; nunca simula éxito."""
+    try:
+        with jev.tx() as (db, scope):
+            return activaqr_persistence.sync_current(
+                db, scope, cid, contact, attribution_id,
+                turn_id=turn_id, all_turns=all_turns, verify=verify,
+            )
+    except ActivaQRError as exc:
+        logging.getLogger(__name__).warning(
+            "Persistencia ActivaQR fallida code=%s status=%s",
+            exc.code or "remote_error", exc.status_code,
+        )
+        raise HTTPException(
+            503,
+            "No pudimos guardar la conversación en ActivaQR. "
+            "Pulsa Reintentar para continuar sin repetir el mensaje.",
+        ) from None
+
+
 def snapshot(db, cid, contact=None):
     last = db.execute("""SELECT id, state, request_id FROM conversation_turn
         WHERE conversation_id=%s ORDER BY ordinal DESC LIMIT 1""", (cid,)).fetchone()
@@ -236,8 +260,20 @@ def open_chat(request: Request, response: Response):
     integrated.check_provider()
     memory.commercial_library()
     with jev.tx() as (db, scope):
-        cid, _, _, name = session(request, db, scope, response)
-        return dict(snapshot(db, cid), name=name)
+        cid, contact, aid, name = session(request, db, scope, response)
+        result = dict(snapshot(db, cid), name=name)
+    try:
+        result["persistence"] = _persist_remote(
+            cid, contact, aid, all_turns=True, verify=True,
+        )
+    except HTTPException as exc:
+        # Conserva la cookie recién emitida para que el reintento use la misma
+        # conversación local y no cree otra identidad.
+        cookie = response.headers.get("set-cookie")
+        if cookie:
+            exc.headers = {**(exc.headers or {}), "set-cookie": cookie}
+        raise
+    return result
 
 
 @router.post("/{cid}/send")
@@ -261,7 +297,9 @@ def send(cid: UUID, item: PublicSend, request: Request):
             ).fetchone()
             if msg_row:
                 memory.save_photo_field(db, scope, cid, tid, msg_row["id"], contact, photo_url)
-        return snapshot(db, cid, contact)
+        result = snapshot(db, cid, contact)
+    result["persistence"] = _persist_remote(cid, contact, aid, turn_id=tid)
+    return result
 
 
 @router.post("/{cid}/audio", dependencies=[Depends(available_slot)])
@@ -426,7 +464,8 @@ def check_payment_status(cid: UUID, request: Request):
 @router.post("/{cid}/{tid}/advance", dependencies=[Depends(available_slot)])
 def advance(cid: UUID, tid: UUID, request: Request, item: Display | None = None):
     with jev.tx() as (db, scope):
-        if session(request, db, scope)[0] != cid:
+        current, contact, aid, _ = session(request, db, scope)
+        if current != cid:
             raise HTTPException(409)
         try:
             integrated.advance_owned(db, cid, tid, item)
@@ -439,7 +478,9 @@ def advance(cid: UUID, tid: UUID, request: Request, item: Display | None = None)
                 if row:
                     headers["X-Turn-Recovery"] = "TURN_SHOWN" if row["state"] in ("shown","saved") else "TURN_SAVED"
             raise HTTPException(exc.status_code, "No se pudo completar el turno.",headers=headers) from None
-        return snapshot(db, cid)
+        result = snapshot(db, cid)
+    result["persistence"] = _persist_remote(cid, contact, aid, turn_id=tid)
+    return result
 
 
 if LOCAL:
