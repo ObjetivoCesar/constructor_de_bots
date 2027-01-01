@@ -147,6 +147,25 @@ class ActivaQRAdapter:
             {"company_id": company_id, "product_id": product_id}, read=True,
         )
 
+    def get_whatsapp_continuity(self, company_id: str, product_id: str,
+                                contact_external_ref: str) -> dict[str, Any]:
+        return self.bibliotecario(
+            "bibliotecario/v1/whatsapp-continuity",
+            {"company_id": company_id, "product_id": product_id,
+             "contact_external_ref": contact_external_ref},
+            read=True,
+        )
+
+    def register_whatsapp_continuity(self, company_id: str, product_id: str,
+                                     contact_external_ref: str,
+                                     external_conversation_id: str) -> dict[str, Any]:
+        return self.bibliotecario(
+            "bibliotecario/v1/whatsapp-continuity",
+            {"company_id": company_id, "product_id": product_id,
+             "contact_external_ref": contact_external_ref,
+             "external_conversation_id": external_conversation_id},
+        )
+
     def update_contact(self, contact_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         return self.bibliotecario(
             f"bibliotecario/v1/contacts/{contact_id}", payload, method="PATCH",

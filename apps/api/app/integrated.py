@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import PlainTextResponse
 from fastapi.encoders import jsonable_encoder as encode
 
-from app import field_clarification, follow_up, jev, memory as m, turn_recovery
+from app import chat_payment, field_clarification, follow_up, jev, memory as m, turn_recovery
 from app.checkout import Action, checkout
 from app.config import get_settings
 from app.knowledge import load_knowledge_catalog, source_reference
@@ -360,6 +360,8 @@ class Pipeline:
                 result["accion"]="ninguna"
             return result
 
+        with jev.tx() as (db, _):
+            state["pedido_actual"] = chat_payment.conversation_context(db, t["conversation_id"])
         library = m.commercial_library()
         plan = self.model("razonador",dict(state,jev=jev_result,
                           orientacion_comercial=library["orientacion"]),decision)
@@ -397,6 +399,7 @@ class Pipeline:
         draft.update(redactor_times(state))
         with jev.tx() as (db, _):
             choice = m.email_choice(db, t["conversation_id"], ctx["ficha"])
+            draft["pedido_actual"] = chat_payment.conversation_context(db, t["conversation_id"])
         draft["estado_tarjeta"] = {
             "publicar_correo": choice["publish"] if choice else None,
             "subida_fotos": os.getenv("ACTIVAQR_UPLOAD_ENABLED", "0").strip() == "1",

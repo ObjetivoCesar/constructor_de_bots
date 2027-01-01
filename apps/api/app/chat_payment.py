@@ -17,6 +17,15 @@ def current(db, cid, *, lock=False):
     return db.execute("SELECT * FROM chat_payment WHERE conversation_id=%s", (cid,)).fetchone()
 
 
+def conversation_context(db, cid):
+    """Estado local para orientar la conversación sin divulgar enlaces ni identidades."""
+    row = current(db, cid)
+    if not row:
+        return {"estado": "sin_pedido"}
+    return {"estado": "entregado" if row["delivery"] else "pendiente_de_confirmacion",
+            "metodo": row["provider"], "total_usd": f'{row["amount_cents"]/100:.2f}'}
+
+
 def public(row):
     if not row:
         return None

@@ -93,6 +93,78 @@ def resume(db, scope, contact, origin, opening):
     return memory.create_conversation(db, scope, contact, cid, LIBRARY)
 
 
+def _use_remote_thread(db, scope, contact, cid):
+    """Adopta la conversación canónica de ActivaQR y repara el espejo local."""
+    keys = (scope.company_id, scope.product_id, contact)
+    row = db.execute("""SELECT id FROM conversation
+        WHERE company_id=%s AND product_id=%s AND contact_id=%s AND id=%s""",
+        (*keys, cid)).fetchone()
+    bound = db.execute("""SELECT contact_id FROM whatsapp_continuity
+        WHERE company_id=%s AND product_id=%s AND conversation_id=%s""",
+        (scope.company_id, scope.product_id, cid)).fetchone()
+    if not row or (bound and bound["contact_id"] != contact):
+        raise HTTPException(
+            503, "No pudimos recuperar tu conversación. Inténtalo de nuevo.",
+        )
+    db.execute("""INSERT INTO whatsapp_continuity
+        (company_id,product_id,contact_id,conversation_id) VALUES (%s,%s,%s,%s)
+        ON CONFLICT (company_id,product_id,contact_id)
+        DO UPDATE SET conversation_id=EXCLUDED.conversation_id""", (*keys, cid))
+    return cid
+
+
+def whatsapp_thread(db, scope, contact, aid, opening):
+    """Tras verificar la sesión, fijar una sola vez el hilo de este contacto y producto."""
+    keys = (scope.company_id, scope.product_id, contact)
+    if opening:
+        db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+                   (f"open-wa:{scope.product_id}:{contact}",))
+    saved = db.execute("""SELECT c.id FROM whatsapp_continuity w
+        JOIN conversation c ON (c.company_id,c.product_id,c.contact_id,c.id) =
+            (w.company_id,w.product_id,w.contact_id,w.conversation_id)
+        WHERE w.company_id=%s AND w.product_id=%s AND w.contact_id=%s""", keys).fetchone()
+    if opening:
+        try:
+            remote = activaqr_persistence.resolve_continuity(contact)
+        except ActivaQRError as exc:
+            logging.getLogger(__name__).warning(
+                "Continuidad ActivaQR fallida code=%s status=%s",
+                exc.code or "remote_error", exc.status_code,
+            )
+            remote = None
+            if not saved:
+                raise HTTPException(
+                    503, "No pudimos recuperar tu conversación. Inténtalo de nuevo.",
+                ) from None
+        if remote and remote.get("found"):
+            return _use_remote_thread(db, scope, contact, remote["conversation_id"])
+    if saved:
+        return saved["id"]
+    if not opening:
+        raise HTTPException(409, "Recarga el chat para recuperar tu conversación.")
+
+    # Reconstruir solo IDs del canal firmado. No unir ensayos, sesiones web ni fichas
+    # por coincidencia de nombres, correos o teléfonos escritos en un mensaje.
+    origins = db.execute("""SELECT id FROM attribution
+        WHERE company_id=%s AND product_id=%s AND contact_id=%s""", keys)
+    candidates = [conversation_id(scope, "handoff:" + str(a["id"])) for a in origins]
+    prior = db.execute("""SELECT c.id FROM conversation c
+        LEFT JOIN chat_payment p ON (p.company_id,p.product_id,p.conversation_id) =
+            (c.company_id,c.product_id,c.id)
+        LEFT JOIN LATERAL (SELECT t.created_at FROM conversation_turn t
+            WHERE t.conversation_id=c.id ORDER BY t.ordinal DESC LIMIT 1) last_turn ON true
+        WHERE c.company_id=%s AND c.product_id=%s AND c.contact_id=%s
+            AND c.id=ANY(%s) AND c.library_version=%s
+        ORDER BY (p.order_id IS NOT NULL AND p.delivery IS NULL) DESC,
+            last_turn.created_at DESC NULLS LAST, c.created_at DESC, c.id LIMIT 1""",
+        (*keys, candidates, LIBRARY)).fetchone()
+    cid = prior["id"] if prior else memory.create_conversation(
+        db, scope, contact, conversation_id(scope, "handoff:" + str(aid)), LIBRARY)
+    db.execute("""INSERT INTO whatsapp_continuity
+        (company_id,product_id,contact_id,conversation_id) VALUES (%s,%s,%s,%s)""", (*keys, cid))
+    return cid
+
+
 def session(request, db, scope, response=None):
     """Solo /open puede iniciar una sesión. Un canje siempre prevalece sobre una visita directa."""
     settings = get_settings()
@@ -109,8 +181,7 @@ def session(request, db, scope, response=None):
             (aid, contact, scope.company_id, scope.product_id)).fetchone()
         if not row:
             raise HTTPException(403)
-        # Una conversación estable por canje, incluso con varias pestañas.
-        cid = resume(db, scope, contact, "handoff:" + str(aid), response is not None)
+        cid = whatsapp_thread(db, scope, contact, aid, response is not None)
         return cid, contact, aid, row["display_name_tentative"]
 
     token = request.cookies.get(COOKIE)
@@ -135,13 +206,14 @@ def session(request, db, scope, response=None):
 
 def _persist_remote(cid: UUID, contact: UUID, attribution_id: UUID | None, *,
                     turn_id: UUID | None = None, all_turns: bool = False,
-                    verify: bool = False) -> dict:
+                    verify: bool = False, publish_continuity: bool = False) -> dict:
     """Confirma en ActivaQR después del commit local; nunca simula éxito."""
     try:
         with jev.tx() as (db, scope):
             return activaqr_persistence.sync_current(
                 db, scope, cid, contact, attribution_id,
                 turn_id=turn_id, all_turns=all_turns, verify=verify,
+                publish_continuity=publish_continuity,
             )
     except ActivaQRError as exc:
         logging.getLogger(__name__).warning(
@@ -262,9 +334,10 @@ def open_chat(request: Request, response: Response):
     with jev.tx() as (db, scope):
         cid, contact, aid, name = session(request, db, scope, response)
         result = dict(snapshot(db, cid), name=name)
+        result["returning"] = bool(aid and (result["messages"] or result["payment"]))
     try:
         result["persistence"] = _persist_remote(
-            cid, contact, aid, all_turns=True, verify=True,
+            cid, contact, aid, all_turns=True, verify=True, publish_continuity=True,
         )
     except HTTPException as exc:
         # Conserva la cookie recién emitida para que el reintento use la misma

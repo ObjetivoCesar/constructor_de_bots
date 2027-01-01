@@ -122,7 +122,7 @@ async function render(snapshot) {
       localPhotoUrl = null;
     }
   }
-  if (!greeting) {
+  if (!greeting && !snapshot.returning) {
     const hello = snapshot.name ? "¡Hola, " + snapshot.name + "! " : "¡Hola! ";
     await bubble("hello", "assistant", hello + marca.saludo, Date.now());
     greeting = true;
@@ -160,9 +160,53 @@ async function render(snapshot) {
   }
   renderPreviewCard();
   renderEmailChoice(snapshot.email_choice);
+  if (!greeting && snapshot.returning) {
+    greeting = true;
+    if (!snapshot.last || snapshot.last.state === "closed") bienvenida(snapshot);
+  } else if (snapshot.last?.id !== $("continuidad")?.dataset.turn) {
+    $("continuidad")?.remove();
+  }
   for (const a of pendingConfirm) {
     programarConfirmacionAclaracion(a);
   }
+}
+
+function saludoRetorno(name, payment) {
+  const hello = name ? "¡Hola de nuevo, " + name + "! " : "¡Hola de nuevo! ";
+  if (payment?.delivery) return hello + "Tu Contacto Digital ya está listo. Puedes abrir la tarjeta, guardar el contacto o ver el QR aquí abajo.";
+  if (payment) return hello + "Tienes un Contacto Digital pendiente de confirmación de pago. ¿Quieres continuar con el pedido o cambiar algún dato antes de seguir?";
+  return hello + "Podemos continuar donde nos quedamos. ¿Qué te gustaría revisar?";
+}
+
+function bienvenida(snapshot) {
+  const panel = crear("article");
+  panel.id = "continuidad";
+  panel.dataset.turn = snapshot.last?.id || "";
+  panel.append(crear("span", saludoRetorno(snapshot.name, pedido)));
+  if (!pedido?.delivery) {
+    if (pedido) {
+      const seguir = crear("button", "Continuar con mi pedido");
+      seguir.type = "button";
+      seguir.onclick = () => { panel.remove(); abrirPagos(); };
+      panel.append(seguir);
+    }
+    if (pedido || Object.keys(lastFicha).length) {
+      const revisar = crear("button", "Revisar o cambiar datos");
+      revisar.type = "button";
+      revisar.onclick = () => {
+        panel.remove();
+        clearTimeout(timerTransfer);
+        try { sessionStorage.removeItem(transferKey()); } catch {}
+        $("seguimiento").hidden = true;
+        aviso.textContent = "Escribe qué dato quieres cambiar. Puedes volver al pedido cuando quieras.";
+        if (window.VCardPreview.normalize(previewFicha()).ready) abrirFicha();
+        else campo.focus();
+      };
+      panel.append(revisar);
+    }
+  }
+  chat.insertBefore(panel, typing);
+  chat.scrollTop = chat.scrollHeight;
 }
 
 function renderEmailChoice(choice) {
@@ -485,6 +529,7 @@ function mostrarPedido(data, mensaje = "") {
   $("pagar-btn").textContent = data.delivery ? "Listo" : "Pedido";
   $("pagar-btn").setAttribute("aria-label", data.delivery ? "Ver entrega" : "Ver pedido");
   if (data.delivery) {
+    $("continuidad")?.remove();
     clearTimeout(timerTransfer);
     try { sessionStorage.removeItem(transferKey()); } catch {}
     $("seguimiento").hidden = true;

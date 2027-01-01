@@ -5,9 +5,10 @@ parent_skill: orquestador
 queue: local_sync_db_gate
 description: >
   Puerta unica de acceso a PostgreSQL del motor comun ALL (lectura y escritura
-  aisladas por company_id y product_id, cero SQL libre del LLM). Se diferencia
-  del orquestador (gobierno) y del futuro razonador LLM (que traduce respuestas
-  humanas pero nunca consulta ni escribe BD directamente).
+  aisladas por company_id y product_id, cero SQL libre del LLM) y protocolo de
+  diagnostico de solo lectura de evidencia/logs del Constructor en VPS. Se
+  diferencia del orquestador (gobierno) y del futuro razonador LLM (que traduce
+  respuestas humanas pero nunca consulta ni escribe BD directamente).
 inviolable_rules:
   - "Cero SQL o DDL libre proveniente de un LLM o input de usuario."
   - "trusted_scope (company_id, product_id, actor_role, input_connection_id) nace en el servidor/adaptador, nunca del chat ni del LLM."
@@ -63,6 +64,12 @@ RECEIVED -> SCOPE_CHECK -> SCHEMA_VALIDATE -> ROLE_BINDING_CHECK -> IDEMPOTENCY_
 
 Vincula cada gestión a empresa, producto, contacto, conversación, turno y mensaje con cita verificada. Distingue la solicitud, la aceptación, el vencimiento y el resultado. Separa consultas, altas y correcciones con versión y testigo. El adaptador de calendario genera archivos fuera de esta puerta. Una descarga no acredita importación, aviso ni consentimiento para contacto externo. La agenda solo accede por operaciones autorizadas. El retorno requiere comprobar identidad y permisos sobre el hilo original.
 
+**Continuidad de conversación por canal verificado (sesión 62).** La tabla técnica `whatsapp_continuity` conserva una sola conversación por `(company_id, product_id, contact_id)`, aunque la persona vuelva por otro enlace o QR. Su definición está en `db/migrations/20270101000014_whatsapp_continuity.sql`. Solo se usa desde `apps/api/app/public_chat.py::whatsapp_thread()` después de verificar el handoff; nunca mediante SQL del LLM. Ubicación, atribución, vigencia y permisos: [router.md](router.md).
+
+**Frontera con ActivaQR (sesión 62).** Las tablas `registraya_cd_*` y la tabla `whatsapp_continuity` de ActivaQR viven en el MySQL `activaqr_prod` de ActivaQR; el Constructor no accede a MySQL, solo a la API autenticada de ActivaQR. No confundir con la tabla local homónima de la migración 14. Estado y detalle: [router.md](router.md).
+
+**Diagnóstico de evidencia y logs en VPS (sesión 62).** Ante un 503, fallo de etapa o incidente del Constructor, sigue el [protocolo de diagnóstico de solo lectura](protocolo-diagnostico-vps.md): autorización de César, ámbito local resuelto por códigos activos (no por UUID externos de ActivaQR), transacción `READ ONLY`, salida sin datos personales y sin exponer `.env.vps`. No aplica a ActivaQR ni autoriza cambios en producción.
+
 | Archivo | Propósito |
 |---|---|
 | [router.md](router.md) | Coste y capa exacta (Capa 0 determinística vs LLM) |
@@ -76,3 +83,4 @@ Vincula cada gestión a empresa, producto, contacto, conversación, turno y mens
 | [contracts/write_response.json](contracts/write_response.json) | Respuesta cerrada (`ACCEPT` \| `REJECT`) |
 | [contracts/correction_witness.json](contracts/correction_witness.json) | Testigo obligatorio de corrección |
 | [GUIA-USO-Y-EJEMPLOS.md](GUIA-USO-Y-EJEMPLOS.md) | Explicación en lenguaje claro y 3 ejemplos canónicos (fuera del límite de 15k de prompt) |
+| [protocolo-diagnostico-vps.md](protocolo-diagnostico-vps.md) | Protocolo de solo lectura para revisar evidencia/logs del Constructor en VPS (cuándo, dónde, cómo y qué no hacer) |

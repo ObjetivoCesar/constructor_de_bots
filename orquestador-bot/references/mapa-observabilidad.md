@@ -157,3 +157,54 @@ Indicadores por grupos de desarrollo, reserva y manuales, con filtro de resultad
 
 ### Sesión 45 · Recuperación y seguimiento
 turn_evidence registra incidente y reparaciones en producido por etapa. La recuperación local se muestra como reparación dentro del evento correcto. La regeneración conserva el fallo anterior. En el ensayo 8766 se filtra por hilo y titular. follow_up_event distingue alta, revisión, archivo solicitado, retorno y aviso interno. Solo las gestiones humanas propias se exponen a la simulación de agenda.
+
+## Sesión 62 · Acceso a la evidencia en VPS y evaluación de fallos
+
+### Qué existe y qué no existe
+
+La estrategia de observabilidad sí quedó implementada, pero hay que distinguir cuatro almacenes:
+
+| Evidencia | Dónde vive | Qué permite comprobar | Límite en VPS |
+|---|---|---|---|
+| Mensajes originales | `conversation_message` | Qué escribió cada autor y qué respuesta se mostró | Contiene datos personales; no exponerla públicamente |
+| Evidencia por etapa | `turn_evidence` | `disponible`, `recibido`, `producido`, `guardado` y `recuperado` de cada etapa, incluido `producido.error` | Persistente, pero sin una herramienta soportada de consulta en VPS |
+| Trazas y tiempos | `execution_trace` | Estado, etapa, duración, proveedor/modelo cuando se informaron y resumen seguro | El detalle del error del turno está principalmente en `turn_evidence` |
+| Logs de infraestructura | Docker `json-file` | Arranque, excepciones fuera del pipeline y caídas del proceso | Rotación de 10 MB × 3 archivos: no es archivo histórico fiable |
+
+Además existe `system_log` para bloqueos determinísticos, alertas y errores del Bibliotecario. Un fallo del pipeline de conversación no debe buscarse únicamente allí.
+
+**Brecha encontrada:** `apps/api/app/main.py` solo monta `integrated` y `jev` cuando `APP_ENV=local`; `public_chat.py` solo registra `/api/chat/inspector` bajo esa misma condición. En VPS, `APP_ENV=vps`, por lo que la evidencia se sigue escribiendo pero el Inspector no está disponible. Cambiar el VPS a `local` no es una solución: habilitaría documentación y rutas de laboratorio/escritura que deben permanecer fuera del canal público.
+
+**Advertencia de seguridad:** `db/init/001_readonly_user.sh` crea `all_readonly` con `BYPASSRLS`. Aunque solo tenga `SELECT`, puede leer todos los ámbitos. Cualquier consulta debe ejecutarse en el servidor, con SQL fijo y filtros explícitos de empresa/producto; nunca exponer ese rol mediante una API pública ni aceptar SQL libre.
+
+### Propuesta: expediente privado de evaluación por turno
+
+Reutilizar la evidencia existente en lugar de crear otro sistema de logs. El primer microobjetivo propuesto es un extractor privado, sin cambios en el runtime del chat:
+
+1. **Script local de diagnóstico** (`scripts/diagnostico-turno-vps.ps1`, propuesto): se conecta por SSH al VPS y ejecuta una consulta SQL versionada y fija dentro de `constructor_bots_db`, en una transacción `READ ONLY` y con `statement_timeout`.
+2. **Entrada acotada:** `turn_id`, `conversation_id` o ventana de tiempo; nunca SQL arbitrario. La consulta fija siempre filtra `company_id` y `product_id` aunque el rol tenga `BYPASSRLS`.
+3. **Salida segura por defecto:** JSON/CSV en `tmp/diagnosticos/` (fuera de Git) con turno, estado, etapa, `seq`, estado de etapa, duración, clase de error y código HTTP del proveedor. Sin textos, teléfonos, correos, perfiles, claves ni `detail` completo.
+4. **Modo completo autorizado:** opcional y separado, para evaluación de comprensión/redacción. Incluye `recibido`, `producido`, `guardado` y `recuperado`, pero solo se guarda localmente con acceso restringido. No se envía a otro LLM ni se pega en el chat sin autorización expresa de tratamiento de datos.
+5. **Sin nueva superficie pública:** no se habilita `/inspector` en VPS ni se cambia `APP_ENV`. Si después se necesita una vista web, se diseñará un router exclusivamente de lectura, con autenticación administrativa separada y acceso por túnel SSH, sin montar las rutas `integrated` de escritura.
+6. **Evaluación reproducible:** cada expediente conserva SHA de código, fecha, IDs, etapas, estados, duración, modelo/prompt cuando existan y resultado. Los casos útiles pasan a la estrategia de `pruebas-validacion.md` como conversaciones de referencia; una corrección de prompt debe enlazar el expediente que la motivó y su regresión.
+
+### Cómo se comprueba
+
+- Provocar en local un fallo controlado de una etapa y comprobar que el expediente señala esa etapa y clase sin mostrar texto en modo seguro.
+- Ejecutar la consulta del turno de las 11:19 en el ámbito autorizado y obtener etapa/clase/código, o un `EMPTY` explícito si no quedó evidencia.
+- Verificar que el modo seguro no contiene `raw_text`, `detail` completo ni datos de contacto.
+- Confirmar que no aparece ninguna ruta nueva en el chat público y que el despliegue no cambia `APP_ENV`.
+
+### Diagnóstico ejecutado del turno de las 11:19
+
+César autorizó la consulta de solo lectura en el VPS del Constructor y el agente la ejecutó como `all_readonly` en transacción `READ ONLY`. La primera corrida devolvió 0 filas porque usaba los UUID externos `ACTIVAQR_COMPANY_ID`/`ACTIVAQR_PRODUCT_ID`; se corrigió resolviendo el ámbito local por códigos activos (`company.code='activaqr'` + `product_instance.code='contacto-digital'`) mediante una CTE de ámbito. Los UUID locales no coinciden con los externos y pueden cambiar si se reconstruye la base.
+
+Resultado para el turno de las 11:19 (hora Bogotá):
+
+- 7 filas de fallo en `turn_evidence`, todas del turno ordinal 1, estado `processing`, etapa `razonador`.
+- Clase `ValueError`; mensaje corto `Referencia anterior sin respaldo`; incidente `ANTECEDENTE_INVALIDO`; proveedor `deepseek`, modelo `deepseek-flash`.
+- No hay código HTTP de proveedor: no fue caída de red ni error 5xx del proveedor.
+- Los fallos van de 11:19:14 a 11:20:22; el primer intento y su corrección automática fallaron, y los reintentos posteriores repitieron el mismo error hasta devolver 503.
+- El razonador devolvió una referencia/antecedente sin respaldo en el primer turno, cuando no existe informe previo. La causa exacta del comportamiento del modelo y la corrección de prompt/contrato quedan pendientes de decisión y validación; no se modificó el runtime.
+
+El protocolo operativo quedó en `.agents/skills/bibliotecario-datos/protocolo-diagnostico-vps.md`, enlazado desde `SKILL.md` y `router.md`. `tmp/diagnostico-turno-1119.sql` queda como ejemplo temporal ya corregido; la fuente permanente es el protocolo de la skill.

@@ -183,6 +183,69 @@ def _ensure_conversation(adapter: ActivaQRAdapter, cfg: RemoteConfig,
     return {"conversation_id": str(remote_cid), "contact_id": str(remote_contact)}
 
 
+def resolve_continuity(contact: UUID, *, adapter: ActivaQRAdapter | None = None,
+                       config: RemoteConfig | None = None) -> dict[str, Any] | None:
+    """Consulta la conversación canónica del contacto en ActivaQR.
+
+    Devuelve None si la persistencia remota no está activa. Si está activa y la
+    consulta falla, el error se propaga para no abrir un hilo nuevo a ciegas.
+    """
+    cfg = config if config is not None else RemoteConfig.from_settings()
+    if cfg is None:
+        return None
+    if adapter is None:
+        adapter = ActivaQRAdapter("", cfg.base_url, bibliotecario_key=cfg.api_key)
+    payload = adapter.get_whatsapp_continuity(
+        str(cfg.company_id), str(cfg.product_id), f"{cfg.prefix}{contact}",
+    )
+    data = _data(payload, "la continuidad de WhatsApp")
+    found = data.get("found")
+    if found is False:
+        return {"found": False}
+    if found is not True:
+        raise ActivaQRError(
+            "ActivaQR devolvió una continuidad incompleta.",
+            code="invalid_remote_response",
+        )
+    external = data.get("external_conversation_id")
+    if not isinstance(external, str) or not external.startswith(cfg.prefix):
+        raise ActivaQRError(
+            "ActivaQR devolvió una conversación de continuidad inválida.",
+            code="invalid_remote_response",
+        )
+    try:
+        cid = UUID(external[len(cfg.prefix):])
+    except ValueError:
+        raise ActivaQRError(
+            "ActivaQR devolvió una conversación de continuidad inválida.",
+            code="invalid_remote_response",
+        ) from None
+    return {
+        "found": True,
+        "conversation_id": cid,
+        "external_conversation_id": external,
+        "remote_conversation_id": data.get("conversation_id"),
+        "remote_contact_id": data.get("contact_id"),
+    }
+
+
+def register_continuity(adapter: ActivaQRAdapter, cfg: RemoteConfig,
+                        contact: UUID, cid: UUID) -> str:
+    """Registra la correspondencia de continuidad de forma idempotente."""
+    payload = adapter.register_whatsapp_continuity(
+        str(cfg.company_id), str(cfg.product_id),
+        f"{cfg.prefix}{contact}", f"{cfg.prefix}{cid}",
+    )
+    data = _data(payload, "la continuidad de WhatsApp")
+    if data.get("found") is not True:
+        raise ActivaQRError(
+            "ActivaQR no confirmó la continuidad de WhatsApp.",
+            code="invalid_remote_response",
+        )
+    code = payload.get("code")
+    return code if isinstance(code, str) else "registered"
+
+
 def card_reference(cfg: RemoteConfig, contact: UUID) -> str:
     """Referencia/slug estable y segura para reservar antes del pago."""
     raw = f"{cfg.prefix}{contact}".lower()
@@ -351,7 +414,8 @@ def _verify_remote(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
 
 def sync_current(db, scope, cid: UUID, contact: UUID, attribution_id: UUID | None = None,
                  *, turn_id: UUID | None = None, all_turns: bool = False,
-                 verify: bool = False, adapter: ActivaQRAdapter | None = None,
+                 verify: bool = False, publish_continuity: bool = False,
+                 adapter: ActivaQRAdapter | None = None,
                  config: RemoteConfig | None = None) -> dict[str, Any]:
     """Sincroniza una conversación y, opcionalmente, verifica su relectura.
 
@@ -367,6 +431,9 @@ def sync_current(db, scope, cid: UUID, contact: UUID, attribution_id: UUID | Non
         )
     identity = _identity(db, scope, contact, attribution_id)
     remote = _ensure_conversation(adapter, cfg, cid, contact, identity)
+    continuity = None
+    if publish_continuity:
+        continuity = register_continuity(adapter, cfg, contact, cid)
     fields = memory.dossier(db, contact, cid) or {}
     payload = contact_payload(fields)
     payload.setdefault("card_reference", card_reference(cfg, contact))
@@ -392,6 +459,8 @@ def sync_current(db, scope, cid: UUID, contact: UUID, attribution_id: UUID | Non
         "verified": False,
         "identity_conflict": identity_conflict,
     }
+    if continuity is not None:
+        result["continuity"] = continuity
     if verify:
         result["remote"] = _verify_remote(
             adapter, cfg, remote["conversation_id"], turns,
