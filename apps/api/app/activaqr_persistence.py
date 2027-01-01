@@ -246,6 +246,26 @@ def register_continuity(adapter: ActivaQRAdapter, cfg: RemoteConfig,
     return code if isinstance(code, str) else "registered"
 
 
+def reset_test_contact(contact: UUID, *, adapter: ActivaQRAdapter | None = None,
+                       config: RemoteConfig | None = None,
+                       dry_run: bool = False) -> dict[str, Any]:
+    """Ejecuta en ActivaQR el reinicio de pruebas del contacto permitido."""
+    cfg = config if config is not None else RemoteConfig.from_settings()
+    if cfg is None:
+        raise ActivaQRError(
+            "El reinicio de pruebas requiere la persistencia de ActivaQR activa.",
+            status_code=503,
+            code="persistence_disabled",
+        )
+    if adapter is None:
+        adapter = ActivaQRAdapter("", cfg.base_url, bibliotecario_key=cfg.api_key)
+    payload = adapter.reset_test_contact(
+        str(cfg.company_id), str(cfg.product_id),
+        f"{cfg.prefix}{contact}", dry_run=dry_run,
+    )
+    return _data(payload, "el reinicio de pruebas")
+
+
 def card_reference(cfg: RemoteConfig, contact: UUID) -> str:
     """Referencia/slug estable y segura para reservar antes del pago."""
     raw = f"{cfg.prefix}{contact}".lower()

@@ -4,7 +4,7 @@ import secrets
 from collections import deque
 from threading import BoundedSemaphore, Lock
 from time import monotonic
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
@@ -163,6 +163,32 @@ def whatsapp_thread(db, scope, contact, aid, opening):
     db.execute("""INSERT INTO whatsapp_continuity
         (company_id,product_id,contact_id,conversation_id) VALUES (%s,%s,%s,%s)""", (*keys, cid))
     return cid
+
+
+def _reset_test_chat(db, scope, contact):
+    """Reinicia en ActivaQR el contacto permitido y abre un hilo local nuevo."""
+    db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
+               (f"open-wa:{scope.product_id}:{contact}",))
+    try:
+        activaqr_persistence.reset_test_contact(contact)
+    except ActivaQRError as exc:
+        logging.getLogger(__name__).warning(
+            "Reset de pruebas ActivaQR fallido code=%s status=%s",
+            exc.code or "remote_error", exc.status_code,
+        )
+        if exc.status_code in (403, 404):
+            raise HTTPException(403, "El comando /reset no está disponible.") from None
+        raise HTTPException(
+            503, "No pudimos reiniciar el chat en ActivaQR. Inténtalo de nuevo.",
+        ) from None
+    new_cid = uuid4()
+    memory.create_conversation(db, scope, contact, new_cid, LIBRARY)
+    db.execute("""INSERT INTO whatsapp_continuity
+        (company_id,product_id,contact_id,conversation_id) VALUES (%s,%s,%s,%s)
+        ON CONFLICT (company_id,product_id,contact_id)
+        DO UPDATE SET conversation_id=EXCLUDED.conversation_id""",
+        (scope.company_id, scope.product_id, contact, new_cid))
+    return new_cid
 
 
 def session(request, db, scope, response=None):
@@ -357,6 +383,9 @@ def send(cid: UUID, item: PublicSend, request: Request):
         current, contact, aid, _ = session(request, db, scope)
         if current != cid:
             raise HTTPException(409)
+        if item.text.strip().lower() == "/reset":
+            new_cid = _reset_test_chat(db, scope, contact)
+            return snapshot(db, new_cid, contact)
         photo_url = None
         if item.photo_token:
             try:

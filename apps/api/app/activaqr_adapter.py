@@ -166,6 +166,17 @@ class ActivaQRAdapter:
              "external_conversation_id": external_conversation_id},
         )
 
+    def reset_test_contact(self, company_id: str, product_id: str,
+                           contact_external_ref: str, *, dry_run: bool = False) -> dict[str, Any]:
+        body: dict[str, Any] = {
+            "company_id": company_id,
+            "product_id": product_id,
+            "contact_external_ref": contact_external_ref,
+        }
+        if dry_run:
+            body["dry_run"] = True
+        return self.bibliotecario("bibliotecario/v1/test/reset", body, method="POST")
+
     def update_contact(self, contact_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         return self.bibliotecario(
             f"bibliotecario/v1/contacts/{contact_id}", payload, method="PATCH",
