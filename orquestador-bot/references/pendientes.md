@@ -381,3 +381,10 @@ No asumir respuestas a estos puntos. El Orquestador debe actualizar su estado cu
 - [ ] Sesión 62 · En pausa hasta que César retome. Verificar en pedido nuevo slug y archivos de Abel, correo del plan Digital y descarga en navegador integrado. Cambios locales incompletos, prueba de continuidad detenida por diferencia en cambio_solicitado. Conciliar en su momento los costos con consumo real.
 - [ ] Sesión 62 · Verificar en etapa autorizada subida efectiva en VPS y foto_url de la ficha y emisión con imagen nueva. Contrastar con Abel los tres estados de ALL-DC2DE828 y el comprobante antes del cambio de método. Sin tocar el pago.
 - [ ] Relevo al cierre de sesión 62. César revisará el OCR del pedido ALL-DC2DE828 con Abel. Separar cambios pausados antes de desplegar logo y limpieza tras reset.
+
+- 2027-01-02 · [Sesión 63](../historial-sesiones/SESION-2027-01-02-63.md) · Estudio entregado. Queda como hipótesis si se reconoce la tarjeta durante la construcción y se distingue la vista previa del guardado. Sin tarea de desarrollo autorizada.
+- Sesión 63 · Si se retoma, distinguir destino y confirmación de pedidos. El video muestra una opción de WhatsApp, no integración con comandas.
+- Sesión 63 · Validación visual personal del ensayo. Confirmar con Abel la superficie de entrega y el nombre de plataforma antes de comparar plantillas. Sin autorización de despliegue.
+- Sesión 63 · Validar con César los pasos y distinguir datos de muestra de los admitidos en entrega antes de integrar.
+- Sesión 63 · Validar Edición de tarjeta con César y contrastar en entorno autorizado que los datos recogidos por el chat coincidan con la entrega. Sin afirmar escritura remota.
+- Sesión 63 · Superado el ensayo local de edición y entrega simulada. Falta validación personal con extracción y recepción reales después del despliegue de César.

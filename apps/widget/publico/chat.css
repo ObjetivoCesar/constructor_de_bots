@@ -113,5 +113,11 @@ form{align-items:flex-end}
 #pedido p{margin:0;width:100%;text-align:center}
 #pedido .pay-change{background:#edf5fc;color:#095997;border:1px solid #c5dcef}
 dialog .pay-change{background:transparent;border:1px solid #ffffff66;color:white}
+dialog.edit-open{width:min(100%,1040px);height:96dvh;max-height:100dvh;padding:0 0 env(safe-area-inset-bottom);overflow:hidden}
+dialog.edit-open[open]{display:flex;flex-direction:column}
+.edit-open #contenido{flex:1;min-height:0}
+.edit-open iframe{border:0;width:100%;height:100%;display:block}
+.edit-open #volver{margin:4px auto;width:calc(100% - 24px);flex-shrink:0}
+@media(prefers-reduced-motion:reduce){dialog.edit-open[open]{animation:none}}
 .pay-card span:last-child{font-weight:500;font-variant-numeric:tabular-nums}
 @media(max-width:520px){#pedido>span{width:100%;text-align:center}#pedido button{font-size:13px;padding-inline:8px}}

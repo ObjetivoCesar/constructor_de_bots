@@ -18,6 +18,7 @@ agenda_vps_nueva*
 # Datos y volúmenes locales
 data/
 tmp/
+/Videos de estudio/
 
 # Python
 __pycache__/

@@ -711,3 +711,10 @@ EVO-124 · El Constructor ya consume la API de continuidad de ActivaQR de forma 
 - Sesión 62 · Un turno de IA genera varias llamadas. Separar turnos del widget, mensajes de servicio entregados y plantillas de Meta. La muestra de 14 turnos incluye seis respuestas de IA rechazadas por validación.
 - Sesión 62 · La opción de solo vista previa obedecía a subida desactivada. El nombre anterior ya estaba en el mensaje recibido del turno 1. Separar memoria previa, texto entrante y almacenamiento de la pestaña.
 - Cierre 62 · La prueba simulada acredita el recorrido local del logo. Queda por validar la configuración efectiva del VPS y la foto real tras el despliegue.
+
+- 2027-01-02 · [Sesión 63](../historial-sesiones/SESION-2027-01-02-63.md) · EVO-130 · La elección sigue visible al pasar del detalle al resumen. Hipótesis para la vCard y recurso editorial para redes. Conservar la identidad aunque cambie la escala.
+- Sesión 63 · EVO-131 · Hipótesis de César. La experiencia del consumidor puede servir de demostración al futuro comprador sin interrumpir el pedido.
+- Sesión 63 · EVO-132 · Reutilizar la ficha entre superficies web y verificar datos en la vCard. La apariencia nativa depende de la agenda. Se recomienda conservar el ADN.
+- Sesión 63 · EVO-133 · Mostrar campos de las redes elegidas y corregir por sección sin repetir la entrevista.
+- Sesión 63 · EVO-134 · Identidad centrada, filas alineadas a la izquierda con iconos y edición directa. Diferenciar confirmación de la ficha del chat de persistencia en ActivaQR.
+- Sesión 63 · EVO-135 · Emitir «Corrijo» en cada dato editado para que el verificador encuentre el marcador junto a la corrección. Comprobar de nuevo tras recargar.

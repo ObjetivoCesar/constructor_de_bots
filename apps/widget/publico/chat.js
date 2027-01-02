@@ -269,12 +269,90 @@ function previewFicha() {
   return f;
 }
 
-function abrirFicha() {
-  mostrar(window.VCardPreview.create(previewFicha(), {onEdit() {
+function fichaAnterior() {
+  mostrar(window.VCardPreview.create(previewFicha(), pedido?.delivery ? {} : {onEdit() {
     $("panel").close();
     aviso.textContent = "Escribe el dato correcto. Por ejemplo, «Me equivoqué, mi nombre es Ana».";
     campo.focus();
   }}));
+}
+
+function abrirFicha() {
+  if (pedido?.delivery || !crypto.randomUUID) return fichaAnterior();
+  if (busy || pending || recording || !retomar.hidden || !cid) {
+    aviso.textContent = "Espera a que termine el envío antes de editar.";
+    return;
+  }
+  if (campo.value.trim() || pendingPhoto) {
+    aviso.textContent = "Envía o descarta el borrador del chat antes de editar la tarjeta.";
+    return;
+  }
+  const current = cid, original = previewFicha();
+  const panel = $("panel"), frame = crear("iframe");
+  frame.title = "Editar Contacto Digital";
+  const cancel = event => { if (busy) event.preventDefault(); };
+  panel.addEventListener("cancel", cancel);
+  panel.addEventListener("close", () => {
+    panel.removeEventListener("cancel", cancel);
+    panel.classList.remove("edit-open");
+    frame.remove();
+  }, {once:true});
+  async function save(changes, file) {
+    if (busy || pending || recording || !retomar.hidden || current !== cid || pedido?.delivery ||
+        JSON.stringify(original) !== JSON.stringify(previewFicha())) {
+      throw new Error("La conversación cambió. Vuelve al chat y revisa la tarjeta actual.");
+    }
+    if (campo.value.trim() || pendingPhoto) throw new Error("Tienes un borrador en el chat. Envíalo o descártalo antes de editar.");
+    const text = changes.length ? "Datos para mi Contacto Digital:\n" +
+      changes.map(({key,label,value}) => (original[key] ? "Corrijo " : "Agrego ") + label + ": " + value).join("\n") :
+      "Te envío mi foto/logo para mi Contacto Digital.";
+    if (text.length > 20000) throw new Error("El texto es demasiado largo. Acorta los enlaces o la descripción.");
+    let token, expectedPhoto;
+    if (file) {
+      if (!uploadEnabled) throw new Error("La subida de fotos no está disponible.");
+      busy = true;
+      $("volver").disabled = true;
+      controls();
+      try {
+        const {blob,ext} = await comprimirImagen(file);
+        if (blob.size > 2 * 1024 * 1024) throw new Error("Elige una imagen más liviana.");
+        const result = await subirFotoPendiente({blob,name:"logo"+ext});
+        if (!result?.uploaded || !result.photo_token || !result.url) throw new Error("No se confirmó la foto. Vuelve a intentarlo.");
+        token = result.photo_token;
+        expectedPhoto = result.url;
+      } finally {
+        busy = false;
+        $("volver").disabled = false;
+        controls();
+      }
+    }
+    if (cid !== current || !frame.isConnected || pedido?.delivery) throw new Error("Vuelve a abrir la tarjeta.");
+    prepararEnvio(text, token);
+    panel.close();
+    await avanzar();
+    if (cid !== current || !retomar.hidden || pending) return;
+    const missing = changes.filter(({key,value}) => String(lastFicha[key] || "").trim() !== value).map(c => c.label);
+    if (expectedPhoto && lastFicha.foto_url !== expectedPhoto) missing.push("Foto");
+    aviso.textContent = missing.length ? "Revisa en el chat los datos aún sin confirmar: " + missing.join(", ") + "." :
+      "La ficha del chat refleja tus cambios.";
+  }
+  frame.onload = () => {
+    if (!frame.isConnected) return;
+    const mount = frame.contentWindow.montarContacto;
+    if (!mount) {
+      panel.classList.remove("edit-open");
+      frame.remove();
+      return fichaAnterior();
+    }
+    const notice = [];
+    if (localPhotoUrl) notice.push("Foto temporal, solo visible aquí.");
+    if (!extrasEnabled) notice.push("Esta entrega no incluye los campos opcionales.");
+    if ($("email-choice") && !lastFicha.correo) notice.push("Revisa la visibilidad del correo en el chat.");
+    mount(original, {save, upload:uploadEnabled, notice:notice.join(" ")});
+  };
+  frame.src = "editor.html?v=1";
+  panel.classList.add("edit-open");
+  mostrar(frame);
 }
 
 function renderPreviewCard() {
@@ -282,7 +360,10 @@ function renderPreviewCard() {
   const f = previewFicha();
   const norm = window.VCardPreview.normalize(f);
   const btn = $("preview-btn");
-  if (btn) btn.hidden = !norm.ready;
+  if (btn) {
+    btn.hidden = !norm.ready;
+    btn.textContent = pedido?.delivery ? "Ver tarjeta" : "Editar tarjeta";
+  }
   const old = document.getElementById("vcard-compact-slot");
   if (!norm.ready) {
     old?.remove();
@@ -995,10 +1076,10 @@ async function previewFotos(files) {
 $("archivos").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 $("captura").onchange = event => { previewFotos(event.target.files); event.target.value = ""; };
 
-async function subirFotoPendiente() {
-  if (!pendingPhoto || !cid) return null;
+async function subirFotoPendiente(photo = pendingPhoto) {
+  if (!photo || !cid) return null;
   const form = new FormData();
-  form.append("file", pendingPhoto.blob, pendingPhoto.name);
+  form.append("file", photo.blob, photo.name);
   const res = await fetch("/api/chat/" + cid + "/photo", {
     method: "POST", cache: "no-store", credentials: "same-origin", body: form,
   });

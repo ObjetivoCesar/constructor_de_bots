@@ -65,6 +65,13 @@ def fake_completion(settings, *, system_prompt, user_content, **options):
                               corrige=True, tipo="rectificacion", evidencia_cambio=text))
         if text.startswith("Mis otros datos"):
             datos.extend(dict(campo=k, valor=v, cita=v, corrige=False) for k,v in RESTO.items())
+        if text.startswith("Datos para mi Contacto Digital:"):
+            for line in text.splitlines()[1:]:
+                label, value = line.split(": ", 1)
+                key = {"Corrijo Empresa o marca": "empresa", "Corrijo Ciudad": "ciudad",
+                       "Corrijo Google Maps": "google_business"}[label]
+                datos.append(dict(campo=key, valor=value, cita=value, corrige=True,
+                                  tipo="rectificacion", evidencia_cambio=line))
         if "Me equivoqué" in text:
             for key, value in [("empresa","Ferretería Luna"),("x","@luna")]:
                 datos.append(dict(campo=key, valor=value, cita=value, corrige=True,
@@ -97,6 +104,7 @@ def payment(url, **kwargs):
         body = kwargs["json"]
         assert body["contact_id"] == "demo" and body["payment_method"] == "transfer"
         assert body["foto_url"].endswith("/2.webp")
+        assert body["google_business"] == "https://maps.example/quito"
         links = {k:"https://activaqr.invalid/test" for k in ("card_url","vcf_url","qr_url")}
         return httpx.Response(200, json=dict(success=True, action="created", plan="digital", status="pagado", **links))
     assert url == "https://activaqr.invalid/api/payments/chat/create"
@@ -168,6 +176,7 @@ with (
     page.click("#adjuntar")
     page.click('[data-pick="receipt"]')
     page.get_by_text("Preparar transferencia", exact=True).click()
+    page.get_by_text("Confirmar y generar enlace", exact=True).click()
     page.get_by_text("Vuelve al chat", exact=False).wait_for()
     assert not payments
     page.click("#volver")
@@ -178,7 +187,9 @@ with (
         return client.post(f"/api/chat/{cid}/pay",headers={"sec-fetch-site":"same-origin"},json={"method":"paypal"})
     assert request_payment().status_code == 409 and not payments
     page.click("#preview-btn")
-    assert "minos@ejemplo.com" not in page.inner_text("dialog")
+    editor = page.frame_locator("#panel iframe")
+    assert "minos@ejemplo.com" not in editor.locator("#card").inner_text()
+    assert not editor.locator('[name="correo"]').input_value()
     page.click("#volver")
     page.get_by_text("Solo para entrega",exact=True).click()
     ready()
@@ -206,21 +217,52 @@ with (
         page.set_viewport_size({"width":width, "height":740})
         assert page.locator("header").evaluate("(el) => el.scrollWidth <= el.clientWidth"), width
     page.click("#preview-btn")
-    assert "@minos" in page.inner_text("dialog")
-    page.get_by_text("Corregir un dato", exact=True).click()
+    assert "@minos" in editor.locator("#card").inner_text()
+    page.click("#volver")
     send("Me equivoqué, mi negocio es Ferretería Luna y mi X es @luna")
     page.click("#preview-btn")
-    assert "@luna" in page.inner_text("dialog") and "Ferretería Luna" in page.inner_text("dialog"), page.inner_text("dialog")
+    tarjeta = editor.locator("#card").inner_text()
+    assert "@luna" in tarjeta and "Ferretería Luna" in tarjeta, tarjeta
     page.click("#volver")
     print("OK cambio de negocio y X")
     send("Mis otros datos son " + ", ".join(RESTO.values()))
+    page.click("#preview-btn")
+    editor.get_by_role("button", name="Ubicación", exact=True).click()
+    editor.locator("[name=ciudad]").fill("Quito")
+    editor.locator("[name=google_business]").fill("https://maps.example/quito")
+    editor.locator("#next").click()
+    editor.locator("#save").click()
+    ready()
+    page.reload()
+    ready()
+    page.click("#preview-btn")
+    assert "Quito" in editor.locator("#card").inner_text()
+    assert "https://maps.example/quito" in editor.locator("#card").inner_text()
+    page.click("#volver")
+    print("OK editor, corrección de ciudad y Google Maps persistida tras recarga")
     attach()
     page.get_by_text("Quitar imagen", exact=True).click()
     assert not uploads
-    for _ in range(2):
-        attach()
-        page.get_by_text("Sí, usar como foto o logo").click()
+    with patch.dict(os.environ, ACTIVAQR_UPLOAD_ENABLED="0", ACTIVAQR_CHAT_EXTRAS_ENABLED="0"):
+        page.reload()
         ready()
+        attach()
+        page.get_by_text("Vista previa en esta pestaña").click()
+        assert "No se publica" in page.inner_text("#aviso") and not uploads
+    page.reload()
+    ready()
+    attach()
+    page.get_by_text("Sí, usar como foto o logo").click()
+    ready()
+    page.click("#preview-btn")
+    editor.get_by_role("button", name="Imagen", exact=True).click()
+    editor.locator("#file").set_input_files(dict(name="nueva.png", mimeType="image/png", buffer=png))
+    editor.locator("#clear").wait_for()
+    editor.locator("#next").click()
+    assert len(uploads) == 1
+    editor.locator("#save").click()
+    page.wait_for_selector("#panel", state="hidden")
+    ready()
     page.reload()
     ready()
     assert page.get_attribute("#vcard-compact-slot img", "src").endswith("/2.webp")
@@ -233,6 +275,7 @@ with (
     attach()
     page.get_by_text("Es un comprobante").click()
     page.get_by_text("Preparar transferencia",exact=True).click()
+    page.get_by_text("Confirmar y generar enlace", exact=True).click()
     page.get_by_text("Recordarme la revisión en 10 y 20 minutos").click()
     assert len(uploads) == 2 and len(payments) == 1
     assert "x" not in payments[0] and "foto_url" not in payments[0]
@@ -246,8 +289,9 @@ with (
         page.reload()
         ready()
         attach()
-        page.get_by_text("Vista previa en esta pestaña").click()
-        assert "No se publica" in page.inner_text("#aviso") and len(uploads) == 2
+        assert page.get_by_text("Vista previa en esta pestaña").is_hidden()
+        assert "ya fue emitida" in page.inner_text("dialog") and len(uploads) == 2
+        page.get_by_text("Quitar imagen",exact=True).click()
         page.click("#pagar-btn")
         assert "Ver QR" in page.inner_text("dialog")
         assert not errors, errors
@@ -270,5 +314,6 @@ with (
                               provider="transfer", amount_cents=4025))
         path, payload = receiver.call_args.args
         assert path == "orders/bot-create"
+        assert payload["google_business"] == "https://maps.example/quito"
         assert all(payload[k] == row["profile"][k] for k in memory.CARD_EXTRAS)
     print("OK 21 campos, testigos y entrega simulada de foto y 11 extras")

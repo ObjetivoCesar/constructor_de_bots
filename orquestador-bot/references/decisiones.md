@@ -347,3 +347,10 @@ César encargó incorporar Graphify en cada cambio técnico y crear conocimiento
 - Sesión 62 · César mantiene la entrega en el chat web y pausa cambios de reapertura y descarga hasta probar de nuevo. Sin ADR nuevo.
 - Sesión 62 · César pide guardar como definitiva la imagen confirmada como logo en ActivaQR. Comprobantes privados separados. Sin aprobación de ADR ni despliegue.
 - Cierre 62 · César reserva la revisión de OCR para el equipo de Abel. Sin autorización adicional de producción ni cambio de hito.
+
+- 2027-01-02 · [Sesión 63](../historial-sesiones/SESION-2027-01-02-63.md) · Alcance pedido por César limitado al análisis. Sin ADR, cambios funcionales ni avance de hito.
+- Sesión 63 · La exploración de dos públicos no modifica oferta ni alcance. Sin nuevo ADR.
+- Sesión 63 · César acotó el ensayo a construcción alternativa de Contacto Digital sin tocar la línea vigente. Sin aprobación de integración, plantilla ni ADR.
+- Sesión 63 · La ampliación del formulario se limita a la versión alternativa local. Sin ADR.
+- Sesión 63 · César solicitó aplicar la alternativa desde Vista previa. Integración local únicamente. No se aprobó ADR ni despliegue.
+- Sesión 63 · César se reserva el despliegue manual. La tarea de ALL termina en la conexión y verificación local. Sin nuevo ADR.
