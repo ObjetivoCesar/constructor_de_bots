@@ -343,3 +343,7 @@ César encargó incorporar Graphify en cada cambio técnico y crear conocimiento
 - Sesión 62 · Criterio provisional de ensayo, sin ADR nuevo. Una red basta para orientar al pago tras resumir y confirmar. El indicador de entrevista no autoriza cobrar ni emitir.
 - Sesión 62 · Diseño local pendiente de validación, sin ADR. Cambiar método junto al comprobador. Con enlace existente se guarda la solicitud sin alterar el cobro.
 - Sesión 62 · Sin ADR nuevo. Ensayo con el contrato de Abel bf3f8c3. Solo sustituir el enlace al comprobar la invalidación interna y los datos del pedido.
+- Sesión 62 · Excepción de César limitada a lectura de logs, último hilo y pedido en el VPS de ALL. Sin cambios funcionales ni ADR. Revisión de comprobante y retorno entre navegadores siguen como propuestas.
+- Sesión 62 · César mantiene la entrega en el chat web y pausa cambios de reapertura y descarga hasta probar de nuevo. Sin ADR nuevo.
+- Sesión 62 · César pide guardar como definitiva la imagen confirmada como logo en ActivaQR. Comprobantes privados separados. Sin aprobación de ADR ni despliegue.
+- Cierre 62 · César reserva la revisión de OCR para el equipo de Abel. Sin autorización adicional de producción ni cambio de hito.

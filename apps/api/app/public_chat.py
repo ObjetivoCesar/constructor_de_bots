@@ -15,7 +15,7 @@ import hashlib
 import logging
 from app import handoffs, integrated, jev, memory, photo_bridge
 from app import activaqr_persistence, chat_payment
-from app.checkout import ActivaQR
+from app.checkout import ActivaQR, safe_url
 from app.activaqr_adapter import ActivaQRError
 from app.config import get_settings
 from app.memory_contracts import ClarificationDisplay, Display, Send
@@ -272,6 +272,7 @@ def snapshot(db, cid, contact=None):
             "aclaraciones": memory.active_clarifications(db, cid),
             "ficha": ficha, "email_choice": choice,
             "upload_enabled": photo_bridge.upload_enabled(),
+            "local_photo_preview": LOCAL and not photo_bridge.upload_enabled(),
             "payment_totals": {k: f"{v/100:.2f}" for k, v in chat_payment.AMOUNTS.items()},
             "chat_extras_enabled": True, "payment": chat_payment.public(chat_payment.current(db, cid))}
 
@@ -312,8 +313,11 @@ def upload_chat_photo(cid: UUID, request: Request, file: UploadFile = File(...))
     if len(raw) > photo_bridge.MAX_PHOTO_BYTES:
         raise HTTPException(413, "La imagen optimizada supera los 2 MB.")
     sha = hashlib.sha256(raw).hexdigest()
-    slug = photo_bridge.safe_slug(profile.get("name"), cid)
+    # Una sustitución debe tener una URL distinta aunque se mantenga el nombre.
+    slug = photo_bridge.safe_slug(profile.get("name"), cid)[:32] + "-" + sha[:12]
     if not photo_bridge.upload_enabled():
+        if not LOCAL:
+            raise HTTPException(503, "La subida de fotos a ActivaQR está desactivada.")
         return {
             "uploaded": False,
             "simulated": True,
@@ -389,6 +393,8 @@ def send(cid: UUID, item: PublicSend, request: Request):
             return snapshot(db, new_cid, contact)
         photo_url = None
         if item.photo_token:
+            if not photo_bridge.upload_enabled():
+                raise HTTPException(503, "La subida de fotos a ActivaQR está desactivada.")
             try:
                 photo_url = photo_bridge.verify_photo_token(cid, item.photo_token)
             except ValueError as exc:
@@ -398,8 +404,9 @@ def send(cid: UUID, item: PublicSend, request: Request):
             msg_row = db.execute(
                 "SELECT id FROM conversation_message WHERE turn_id=%s AND role='user'", (tid,)
             ).fetchone()
-            if msg_row:
-                memory.save_photo_field(db, scope, cid, tid, msg_row["id"], contact, photo_url)
+            if not msg_row:
+                raise HTTPException(409, "No se pudo asociar el logo al mensaje.")
+            memory.save_photo_field(db, scope, cid, tid, msg_row["id"], contact, photo_url)
         result = snapshot(db, cid, contact)
     result["persistence"] = _persist_remote(cid, contact, aid, turn_id=tid)
     return result
@@ -519,6 +526,42 @@ def create_payment_link(cid: UUID, body: PayCreateIn, request: Request):
                                       _payment_order_id(cid), body.method, profile)
         except ActivaQRError:
             raise HTTPException(502, "No pudimos abrir el pedido. Intenta de nuevo.") from None
+
+
+def _contact_file(url: str) -> bytes:
+    """Solo el VCF de la entrega registrada. No se reenvían cookies ni claves."""
+    safe_url(url, {"activaqr.com", "www.activaqr.com"})
+    content = bytearray()
+    try:
+        with httpx.stream("GET", url, follow_redirects=False, trust_env=False, timeout=8) as upstream:
+            if upstream.status_code != 200:
+                raise HTTPException(502, "No se pudo recuperar el contacto.")
+            for chunk in upstream.iter_bytes(65536):
+                if len(content) + len(chunk) > 5 * 1024 * 1024:
+                    raise HTTPException(502, "El archivo de contacto supera el tamaño permitido.")
+                content.extend(chunk)
+    except httpx.HTTPError:
+        raise HTTPException(502, "No se pudo recuperar el contacto.") from None
+    lines = bytes(content).removeprefix(b"\xef\xbb\xbf").strip().splitlines()
+    if not lines or lines[0].upper() != b"BEGIN:VCARD" or lines[-1].upper() != b"END:VCARD":
+        raise HTTPException(502, "El archivo recibido no es un contacto.")
+    return bytes(content)
+
+
+@router.get("/{cid}/contacto.vcf", dependencies=[Depends(available_slot)])
+def download_contact(cid: UUID, request: Request):
+    with jev.tx() as (db, scope):
+        if session(request, db, scope)[0] != cid:
+            raise HTTPException(409, "La sesión no coincide.")
+        row = chat_payment.current(db, cid)
+        delivery = row and row["delivery"]
+        if not delivery or not delivery.get("vcf_url"):
+            raise HTTPException(404, "El contacto aún no está disponible.")
+        url = delivery["vcf_url"]
+    return Response(_contact_file(url), media_type="text/vcard", headers={
+        "Content-Disposition": 'attachment; filename="contacto.vcf"',
+        "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+    })
 
 
 @router.post("/{cid}/pay/status", dependencies=[Depends(available_slot)])

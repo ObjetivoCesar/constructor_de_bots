@@ -707,3 +707,7 @@ EVO-124 · El Constructor ya consume la API de continuidad de ActivaQR de forma 
 - Sesión 62 · Una cita anterior identificable se omite sin perder datos actuales. Al redactar antes del guardado, combinar la ficha previa con los aportes del último mensaje para evitar pedirlos de nuevo.
 - Sesión 62 · Elegir no debe crear el enlace. Separar selección, confirmación y solicitud posterior evita interpretar un pago sin verificar como un pedido cancelado.
 - Sesión 62 · El contrato de cambio directo sustituye la solicitud manual. Persistir destino y versión antes de llamar permite recuperar una respuesta perdida sin otra intención de cobro.
+- Sesión 62 · HTTP 200 de cambio también cubre rechazos. La causa de negocio no llega al contexto siguiente y una duda de ficha desplazó el soporte. El retorno depende del navegador y de su sesión.
+- Sesión 62 · Un turno de IA genera varias llamadas. Separar turnos del widget, mensajes de servicio entregados y plantillas de Meta. La muestra de 14 turnos incluye seis respuestas de IA rechazadas por validación.
+- Sesión 62 · La opción de solo vista previa obedecía a subida desactivada. El nombre anterior ya estaba en el mensaje recibido del turno 1. Separar memoria previa, texto entrante y almacenamiento de la pestaña.
+- Cierre 62 · La prueba simulada acredita el recorrido local del logo. Queda por validar la configuración efectiva del VPS y la foto real tras el despliegue.

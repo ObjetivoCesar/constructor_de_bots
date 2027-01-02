@@ -394,8 +394,7 @@ def _sync_turn(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
         }), "el mensaje")
 
 
-def _verify_remote(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
-                   turns) -> dict[str, int]:
+def _read_history(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str):
     detail = _data(
         adapter.get_conversation(remote_cid, str(cfg.company_id), str(cfg.product_id)),
         "la relectura de conversación",
@@ -416,6 +415,33 @@ def _verify_remote(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
                 "La paginación remota excedió el límite de verificación.",
                 code="remote_verification_failed",
             )
+    return detail.get("turns") or [], remote_messages
+
+
+def _missing_turns(cfg, turns, history):
+    """Solo omitir turnos cerrados que ya constan completos en ActivaQR."""
+    remote_turns, remote_messages = history
+    closed = {t.get("turn_key") for t in remote_turns
+              if isinstance(t, dict) and t.get("state") == "closed"}
+    indexed = {m.get("message_key"): m for m in remote_messages if isinstance(m, dict)}
+    for turn, messages in turns:
+        if (turn["state"] != "closed" or f"{cfg.prefix}{turn['id']}" not in closed
+                or not messages):
+            yield turn, messages
+            continue
+        for message in messages:
+            saved = indexed.get(f"{cfg.prefix}{message['id']}")
+            if (not saved or saved.get("raw_text", message["raw_text"]) != message["raw_text"]
+                    or saved.get("role", message["role"]) != message["role"]
+                    or (message["role"] == "assistant" and message.get("shown")
+                        and saved.get("shown") not in (True, 1))):
+                yield turn, messages
+                break
+
+
+def _verify_remote(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
+                   turns, history=None) -> dict[str, int]:
+    remote_turns, remote_messages = history or _read_history(adapter, cfg, remote_cid)
     remote_keys = {m.get("message_key") for m in remote_messages if isinstance(m, dict)}
     expected = {
         f"{cfg.prefix}{message['id']}"
@@ -427,7 +453,7 @@ def _verify_remote(adapter: ActivaQRAdapter, cfg: RemoteConfig, remote_cid: str,
             code="remote_verification_failed",
         )
     return {
-        "turns": len(detail.get("turns") or []),
+        "turns": len(remote_turns),
         "messages": len(remote_messages),
     }
 
@@ -469,7 +495,12 @@ def sync_current(db, scope, cid: UUID, contact: UUID, attribution_id: UUID | Non
         adapter, cfg, remote["contact_id"], payload, contact_identity,
     )
     turns = _load_turns(db, cid, None if all_turns else turn_id)
-    for turn, messages in turns:
+    history = None
+    pending = turns
+    if all_turns and verify and turns:
+        history = _read_history(adapter, cfg, remote["conversation_id"])
+        pending = list(_missing_turns(cfg, turns, history))
+    for turn, messages in pending:
         _sync_turn(adapter, cfg, remote["conversation_id"], turn, messages)
     result: dict[str, Any] = {
         "enabled": True,
@@ -483,7 +514,7 @@ def sync_current(db, scope, cid: UUID, contact: UUID, attribution_id: UUID | Non
         result["continuity"] = continuity
     if verify:
         result["remote"] = _verify_remote(
-            adapter, cfg, remote["conversation_id"], turns,
+            adapter, cfg, remote["conversation_id"], turns, history=None if pending else history,
         )
         result["verified"] = True
     return result

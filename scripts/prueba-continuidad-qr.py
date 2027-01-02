@@ -150,6 +150,22 @@ def isolated_remote():
     from app.activaqr_adapter import ActivaQRAdapter, ActivaQRError, ActivaQRAdapter as Adapter
     from fastapi.testclient import TestClient
 
+    # Historial sintético de 14 turnos, sin acceder a ningún servicio.
+    from app import activaqr_persistence as persistence
+    from types import SimpleNamespace
+    cfg = SimpleNamespace(prefix="ALL-")
+    turns = [({"id": i, "state": "closed"}, [
+        {"id": f"{i}-{role}", "role": role, "shown": True, "raw_text": "hola"}
+        for role in ("user", "assistant")]) for i in range(14)]
+    history = ([dict(turn_key=f"ALL-{t['id']}", state="closed") for t, _ in turns],
+               [dict(message_key=f"ALL-{m['id']}", shown=True) for _, msgs in turns for m in msgs])
+    assert not list(persistence._missing_turns(cfg, turns, history))
+    history[1].pop()
+    history[1][1]["shown"] = False
+    history[0][3]["state"] = "received"
+    assert [t["id"] for t,_ in persistence._missing_turns(cfg, turns, history)] == [0,3,13]
+    print("QR_HISTORY_14_OK")
+
     prefix = "ALL-"
     remote = {"contacts": {}, "conversations": {}, "continuity": {},
               "messages": {}, "codes": []}
